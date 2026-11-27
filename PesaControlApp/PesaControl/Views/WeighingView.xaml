@@ -1,4 +1,4 @@
-<UserControl x:Class="PesaControl.UI.Views.WeighingView"
+﻿<UserControl x:Class="PesaControl.UI.Views.WeighingView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -473,13 +473,6 @@
                                                Visibility="{Binding ActiveWeighings.Count, Converter={StaticResource EmptyToVis}}" />
                                 </Grid>
                             </DockPanel>
-
-                            <Button Grid.Row="1" Content="🖨  Imprimir ticket"
-                                    Command="{Binding PrintPreviewCommand}"
-                                    ToolTip="Imprime el ticket del pesaje cargado o del último completado"
-                                    Style="{StaticResource PrimaryButton}"
-                                    HorizontalAlignment="Stretch"
-                                    Margin="0,8,0,0" />
                         </Grid>
                     </Border>
                 </Grid>

@@ -33,7 +33,7 @@ El archivo de solución es `.slnx` (formato XML de VS2022+, no el `.sln` clásic
 - **Estado de sincronización**: cada `WeighingRecord` tiene `ModifiedAt`, `SyncStatus` (`Pending`/`Synced`) y `SyncedAt`. `LocalDbContext.SaveChanges` los fija en cada guardado; para marcar `Synced` usar `ExecuteUpdate` (no pasa por `SaveChanges`), con la condición `ModifiedAt == valor subido`.
 - **Pesaje**: `ScaleManager`, `WeighingService` y protocolos `IWeighingProtocol` (Sensocar A12, Sensoc, Modbus RTU/TCP, serial, autodetección).
 - **Acceso**: `IBarrierService` / `ITrafficLightService` con implementaciones Modbus y Arduino (`ArduinoAccessService` en UI).
-- **Tickets**: `ITicketPrinter` con `EscPosPrinter` y `WindowsPrinter`.
+- **Tickets**: `ITicketPrinter` con `EscPosPrinter` (texto crudo en PC850) y `WindowsPrinter`. `TicketPrintService` (UI) elige la impresora guardada en `SystemConfig` (`ticket_printer_name`, `ticket_printer_mode` = `escpos`/`windows`; pestaña Configuración > Tickets) y, si no hay impresora o falla, abre el cuadro de impresión de Windows. Nunca se imprime automáticamente: solo desde Registros (botón Imprimir ticket o el detalle del registro).
 - **Datos**: migraciones EF por proveedor en `Migrations/Sqlite` y `Migrations/Postgres` (`InitialCreate`), exportación/importación (`ExportImportService`), Excel y PDF.
 - **Usuarios**: roles en `UserRoles` (SuperAdmin, Admin, Operator, Viewer); `AuthService` en UI.
 

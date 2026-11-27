@@ -23,7 +23,6 @@ public partial class WeighingViewModel : ObservableObject
     private ICameraService? _cameraService;
 
     private WeighingRecord? _currentRecord;
-    private WeighingRecord? _lastCompletedRecord;
 
     public WeighingViewModel(ScaleManager scaleManager, IWeighingDataService dataService, DatabaseService? dbService = null)
     {
@@ -473,7 +472,6 @@ public partial class WeighingViewModel : ObservableObject
 
             ExitWeightText = WeightFormat.FormatKg(tareWeight, scale.WeightDecimals);
             _exitCaptured = true;
-            _lastCompletedRecord = record;
 
             NewWeighing();
             StatusMessage = $"Pesaje completado: {record.TicketNumber}";
@@ -503,62 +501,6 @@ public partial class WeighingViewModel : ObservableObject
             StatusMessage = "Pesaje cancelado";
             await LoadActiveWeighingsAsync();
         }
-    }
-
-    // ── Print ──────────────────────────────────────────────
-
-    [RelayCommand]
-    private async Task PrintPreviewAsync()
-    {
-        WeighingRecord record;
-
-        if (_currentRecord != null)
-        {
-            var full = await _dataService.GetByIdAsync(_currentRecord.Id);
-            if (full == null) return;
-            record = full;
-        }
-        else if (SelectedRecord != null)
-        {
-            var full = await _dataService.GetByIdAsync(SelectedRecord.Id);
-            if (full == null) return;
-            record = full;
-        }
-        else if (_lastCompletedRecord != null)
-        {
-            var full = await _dataService.GetByIdAsync(_lastCompletedRecord.Id);
-            if (full == null) return;
-            record = full;
-        }
-        else
-        {
-            record = new WeighingRecord
-            {
-                TicketNumber = "--- VISTA PREVIA ---",
-                WeighInTime = DateTime.Now,
-                LicensePlate = string.IsNullOrWhiteSpace(LicensePlate) ? "---" : LicensePlate.Trim().ToUpper(),
-                PlateCountry = string.IsNullOrWhiteSpace(PlateCountry) ? "CL" : PlateCountry,
-                OperatorName = string.IsNullOrWhiteSpace(OperatorName) ? "---" : OperatorName.Trim(),
-                DriverName = string.IsNullOrWhiteSpace(DriverName) ? "---" : DriverName.Trim(),
-                Product = SelectedProduct,
-                Company = SelectedCompany,
-                WeightDecimals = _currentRecord?.WeightDecimals ?? 0,
-                GrossWeight = _currentRecord?.GrossWeight ?? 0,
-                TareWeight = _currentRecord?.TareWeight ?? 0,
-                NetWeight = Math.Abs((_currentRecord?.GrossWeight ?? 0) - (_currentRecord?.TareWeight ?? 0)),
-                Status = WeighingStatus.Completed
-            };
-        }
-
-        var header = await LoadReceivingCompanyAsync();
-        var template = new TicketTemplate { Header = header };
-
-        var dlg = new PrintDialog();
-        if (dlg.ShowDialog() != true) return;
-
-        var printer = new WindowsPrinter(dlg.PrintQueue.Name);
-        var success = await printer.PrintAsync(record, template);
-        StatusMessage = success ? "Ticket enviado a impresora" : "Error al imprimir";
     }
 
     // ── Helpers ────────────────────────────────────────────
@@ -621,15 +563,6 @@ public partial class WeighingViewModel : ObservableObject
         }
         catch (OperationCanceledException) { }
         catch { }
-    }
-
-    private async Task<string> LoadReceivingCompanyAsync()
-    {
-        if (_dbService == null) return "PESACONTROL PRO";
-        using var ctx = _dbService.CreateContext();
-        var repo = new Repository<SystemConfig>(ctx);
-        var configs = await repo.GetAllAsync();
-        return configs.FirstOrDefault(c => c.Key == "receiving_company")?.Value ?? "PESACONTROL PRO";
     }
 
     [RelayCommand]

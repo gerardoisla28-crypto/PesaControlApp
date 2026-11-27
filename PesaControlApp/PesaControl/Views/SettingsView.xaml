@@ -444,6 +444,52 @@
                      Visibility="{Binding IsControlModuleEnabled, Converter={StaticResource BoolToVis}}">
                 <ui:ControlsView DataContext="{Binding ControlsVM}" />
             </TabItem>
+
+            <!-- TAB: Impresora de tickets (siempre la última: los índices de las demás pestañas no cambian) -->
+            <TabItem Header="Tickets">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,8,15,0">
+                        <Border Style="{StaticResource CardPanel}">
+                            <StackPanel>
+                                <TextBlock Text="Impresora de tickets" Style="{StaticResource SectionTitle}" />
+                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,10"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Text="Impresora donde sale el ticket que se elige en Registros (Imprimir ticket). Los pesajes nunca se imprimen solos. Si la impresora no está disponible, se abre el cuadro de impresión de Windows para elegir otra." />
+
+                                <Label Content="Impresora" Style="{StaticResource FormLabel}" />
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" MaxWidth="420" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox Grid.Column="0" ItemsSource="{Binding TicketPrinterNames}"
+                                              SelectedItem="{Binding SelectedTicketPrinter}" />
+                                    <Button Grid.Column="1" Content="Actualizar" Command="{Binding RefreshTicketPrintersCommand}"
+                                            Style="{StaticResource SmallButton}" Margin="8,0,0,0"
+                                            ToolTip="Vuelve a leer las impresoras instaladas en Windows" />
+                                </Grid>
+
+                                <Label Content="Tipo de impresora" Style="{StaticResource FormLabel}" />
+                                <ComboBox ItemsSource="{Binding TicketPrinterModeNames}"
+                                          SelectedItem="{Binding SelectedTicketPrinterModeName}"
+                                          MaxWidth="420" HorizontalAlignment="Left" MinWidth="300" Margin="0,0,0,6" />
+                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,12" FontSize="12"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Text="Térmica: envía el ticket directo a impresoras de 58/80 mm (Epson TM, Bixolon, Xprinter y compatibles) y corta el papel. Normal: para impresoras láser o de tinta." />
+
+                                <WrapPanel>
+                                    <Button Content="Guardar" Command="{Binding SaveTicketPrinterCommand}"
+                                            Style="{StaticResource SuccessButton}" Margin="0,0,8,0" />
+                                    <Button Content="Imprimir prueba" Command="{Binding TestTicketPrinterCommand}"
+                                            Style="{StaticResource PrimaryButton}" />
+                                </WrapPanel>
+                                <TextBlock Text="{Binding TicketPrinterMessage}" Style="{StaticResource StatusMessage}"
+                                           TextWrapping="Wrap" Margin="0,8,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
 
     </Grid>

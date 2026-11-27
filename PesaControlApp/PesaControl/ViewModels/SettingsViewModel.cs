@@ -10,6 +10,7 @@ using PesaControl.Core.Services;
 using PesaControl.Data.Data;
 using PesaControl.Data.Repositories;
 using PesaControl.Data.Services;
+using PesaControl.UI.Services;
 
 namespace PesaControl.UI.ViewModels;
 
@@ -32,6 +33,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         _db = db;
         _scaleManager = scaleManager;
         _weighingVm = weighingVm;
+        _ticketPrintService = new TicketPrintService(db);
         if (exportImport != null)
         {
             BackupVM = new BackupViewModel(exportImport);
@@ -83,6 +85,114 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         }
     }
 
+    // ── Impresora de tickets ──────────────────────────────
+
+    private readonly TicketPrintService _ticketPrintService;
+    private TicketPrintSettings _savedTicketSettings = new("", TicketPrinterMode.EscPos);
+
+    public const string EscPosModeName = "Térmica de tickets (ESC/POS)";
+    public const string WindowsModeName = "Impresora normal (controlador de Windows)";
+    public string[] TicketPrinterModeNames { get; } = [EscPosModeName, WindowsModeName];
+
+    public ObservableCollection<string> TicketPrinterNames { get; } = [];
+
+    [ObservableProperty] private string? _selectedTicketPrinter;
+    [ObservableProperty] private string _selectedTicketPrinterModeName = EscPosModeName;
+    [ObservableProperty] private string _ticketPrinterMessage = "";
+    [ObservableProperty] private bool _isTestingTicketPrinter;
+
+    private TicketPrinterMode SelectedTicketPrinterMode
+        => SelectedTicketPrinterModeName == WindowsModeName ? TicketPrinterMode.Windows : TicketPrinterMode.EscPos;
+
+    private TicketPrintSettings CurrentTicketSettings
+        => new((SelectedTicketPrinter ?? "").Trim(), SelectedTicketPrinterMode);
+
+    private bool TicketPrinterDirty => CurrentTicketSettings != _savedTicketSettings;
+
+    private void ApplyTicketPrinterSettings(TicketPrintSettings settings)
+    {
+        // Una impresora guardada que ya no está instalada se muestra igual, para que se vea cuál era.
+        if (settings.HasPrinter && !TicketPrinterNames.Contains(settings.PrinterName))
+            TicketPrinterNames.Add(settings.PrinterName);
+
+        SelectedTicketPrinter = settings.PrinterName;
+        SelectedTicketPrinterModeName = settings.Mode == TicketPrinterMode.Windows ? WindowsModeName : EscPosModeName;
+    }
+
+    [RelayCommand]
+    private void RefreshTicketPrinters()
+    {
+        var current = SelectedTicketPrinter;
+        TicketPrinterNames.Clear();
+        foreach (var name in TicketPrintService.InstalledPrinters())
+            TicketPrinterNames.Add(name);
+        if (!string.IsNullOrWhiteSpace(current) && !TicketPrinterNames.Contains(current))
+            TicketPrinterNames.Add(current);
+        SelectedTicketPrinter = current;
+
+        if (TicketPrinterNames.Count == 0)
+            TicketPrinterMessage = "No hay impresoras instaladas en Windows. Instale el controlador de la impresora y pulse Actualizar.";
+    }
+
+    [RelayCommand]
+    private async Task SaveTicketPrinterAsync() => await TrySaveTicketPrinterAsync();
+
+    private async Task<bool> TrySaveTicketPrinterAsync()
+    {
+        try
+        {
+            var settings = CurrentTicketSettings;
+            await _ticketPrintService.SaveSettingsAsync(settings);
+            _savedTicketSettings = settings;
+            TicketPrinterMessage = settings.HasPrinter
+                ? $"Guardado. Los tickets elegidos en Registros se imprimirán en {settings.PrinterName}."
+                : "Guardado. Sin impresora elegida, al imprimir desde Registros se abrirá el cuadro de impresión de Windows.";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            TicketPrinterMessage = $"No se pudo guardar: {ex.Message}";
+            ShowTab(TicketsTabIndex);
+            return false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task TestTicketPrinterAsync()
+    {
+        if (IsTestingTicketPrinter) return;
+        var settings = CurrentTicketSettings;
+        if (!settings.HasPrinter)
+        {
+            TicketPrinterMessage = "Elija una impresora para probarla.";
+            return;
+        }
+
+        IsTestingTicketPrinter = true;
+        TicketPrinterMessage = $"Enviando prueba a {settings.PrinterName}...";
+        try
+        {
+            var printer = TicketPrintService.CreatePrinter(settings.PrinterName, settings.Mode);
+            if (!printer.IsAvailable)
+            {
+                TicketPrinterMessage = $"No se encuentra la impresora {settings.PrinterName}. Verifique que esté instalada y encendida.";
+                return;
+            }
+
+            TicketPrinterMessage = await printer.TestAsync()
+                ? $"Prueba enviada a {settings.PrinterName}. Si no sale nada o salen símbolos raros, pruebe el otro tipo de impresora."
+                : $"La impresora {settings.PrinterName} rechazó la prueba. Verifique el cable, el papel y el tipo de impresora.";
+        }
+        catch (Exception ex)
+        {
+            TicketPrinterMessage = $"Error al probar la impresora: {ex.Message}";
+        }
+        finally
+        {
+            IsTestingTicketPrinter = false;
+        }
+    }
+
     // ── Cambios sin guardar ───────────────────────────────
 
     private const int StationTabIndex = 1;
@@ -103,9 +213,13 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     private const int ScalesTabIndex = 0;
     private const int NetworkTabIndex = 2;
     private const int ControlTabIndex = 5;
+    private const int TicketsTabIndex = 6;
+
+    private static readonly int[] TrackedTabs = [ScalesTabIndex, StationTabIndex, NetworkTabIndex, ControlTabIndex, TicketsTabIndex];
 
     private bool IsTabDirty(int tab) => tab switch
     {
+        TicketsTabIndex => TicketPrinterDirty,
         ScalesTabIndex => ScaleDirty,
         StationTabIndex => StationCodeDirty,
         NetworkTabIndex => NetworkDirty,
@@ -119,13 +233,14 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         StationTabIndex => "Puesto",
         NetworkTabIndex => "Red",
         ControlTabIndex => ControlsVM?.UnsavedChangesDescription ?? "Control",
+        TicketsTabIndex => "Tickets",
         _ => ""
     };
 
-    public bool HasUnsavedChanges => IsTabDirty(ScalesTabIndex) || IsTabDirty(StationTabIndex) || IsTabDirty(NetworkTabIndex) || IsTabDirty(ControlTabIndex);
+    public bool HasUnsavedChanges => TrackedTabs.Any(IsTabDirty);
 
     public string UnsavedChangesDescription
-        => string.Join(", ", new[] { ScalesTabIndex, StationTabIndex, NetworkTabIndex, ControlTabIndex }.Where(IsTabDirty).Select(TabName));
+        => string.Join(", ", TrackedTabs.Where(IsTabDirty).Select(TabName));
 
     // Al guardar desde el aviso se valida primero; si falla, se queda en la pestaña con el error.
     private async Task<bool> SaveTabAsync(int tab)
@@ -142,6 +257,8 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
                 return !IsScaleEditorOpen;
             case ControlTabIndex:
                 return ControlsVM is null || await ControlsVM.SaveChangesAsync();
+            case TicketsTabIndex:
+                return await TrySaveTicketPrinterAsync();
             default:
                 return true;
         }
@@ -166,19 +283,22 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
             case ControlTabIndex:
                 ControlsVM?.DiscardChanges();
                 break;
+            case TicketsTabIndex:
+                ApplyTicketPrinterSettings(_savedTicketSettings);
+                break;
         }
     }
 
     public async Task<bool> SaveChangesAsync()
     {
-        foreach (var tab in new[] { ScalesTabIndex, StationTabIndex, NetworkTabIndex, ControlTabIndex }.Where(IsTabDirty))
+        foreach (var tab in TrackedTabs.Where(IsTabDirty))
             if (!await SaveTabAsync(tab)) return false;
         return true;
     }
 
     public void DiscardChanges()
     {
-        foreach (var tab in new[] { ScalesTabIndex, StationTabIndex, NetworkTabIndex, ControlTabIndex })
+        foreach (var tab in TrackedTabs)
             DiscardTab(tab);
     }
 
@@ -418,6 +538,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         var configs = await repo.GetAllAsync();
         var dict = configs.ToDictionary(c => c.Key, c => c.Value);
         var stationCode = await _db.GetStationCodeAsync() ?? "";
+        var ticketSettings = await _ticketPrintService.LoadSettingsAsync();
 
         App.Current.Dispatcher.Invoke(() =>
         {
@@ -438,6 +559,11 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
             _savedServerUrl = ServerUrl;
             StationCodeError = "";
             StationCodeMessage = "";
+
+            RefreshTicketPrinters();
+            _savedTicketSettings = ticketSettings;
+            ApplyTicketPrinterSettings(ticketSettings);
+            TicketPrinterMessage = "";
 
             StatusMessage = "Configuración cargada";
         });

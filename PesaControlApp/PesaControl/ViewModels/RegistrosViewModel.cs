@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -195,16 +195,7 @@ public partial class RegistrosViewModel : ObservableObject
             var fullRecord = await new WeighingRepository(ctx).GetByIdAsync(SelectedRecord.Id);
             if (fullRecord == null) return;
 
-            var configs = await new Repository<SystemConfig>(ctx).GetAllAsync();
-            var header = configs.FirstOrDefault(c => c.Key == "receiving_company")?.Value ?? "PESACONTROL PRO";
-            var template = new TicketTemplate { Header = header };
-
-            var dlg = new PrintDialog();
-            if (dlg.ShowDialog() != true) return;
-
-            var printer = new WindowsPrinter(dlg.PrintQueue.Name);
-            var success = await printer.PrintAsync(fullRecord, template);
-            StatusMessage = success ? "Ticket impreso" : "Error al imprimir";
+            StatusMessage = (await new TicketPrintService(_dbService).PrintAsync(fullRecord)).Message;
         }
         catch (Exception ex)
         {
@@ -240,7 +231,7 @@ public partial class RegistrosViewModel : ObservableObject
         var fullRecord = await new WeighingRepository(ctx).GetByIdAsync(record.Id);
         if (fullRecord == null) return;
 
-        var dialog = new RegistroDetailPopup(fullRecord);
+        var dialog = new RegistroDetailPopup(fullRecord, new TicketPrintService(_dbService));
         dialog.Owner = Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive);
         dialog.ShowDialog();
     }
