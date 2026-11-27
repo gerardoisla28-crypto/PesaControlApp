@@ -39,6 +39,7 @@ public partial class WeighingViewModel : ObservableObject
         _ = LoadActiveWeighingsAsync();
         _ = LoadDriversAsync();
         _ = InitializeScalesAsync();
+        _ = LoadStableWeightTimeoutAsync();
     }
 
     // ── Scale displays ─────────────────────────────────────
@@ -147,7 +148,94 @@ public partial class WeighingViewModel : ObservableObject
     [ObservableProperty] private bool _isConnected;
     [ObservableProperty] private bool _isStable;
     [ObservableProperty] private string _statusMessage = "Listo";
+    // El mensaje de estado se resalta (naranja) cuando es un aviso que el operador debe atender.
+    [ObservableProperty] private bool _isStatusWarning;
     [ObservableProperty] private bool _isWeighingIn;
+
+    partial void OnStatusMessageChanged(string value) => IsStatusWarning = false;
+
+    private void ShowWarning(string message)
+    {
+        StatusMessage = message;
+        IsStatusWarning = true;
+    }
+
+    // ── Peso estable ──────────────────────────────────────
+    // Entrada y salida solo registran un peso que la báscula informa como estable y reciente.
+    // Si no lo está al pulsar, se espera hasta el tiempo configurado (Configuración → Puesto).
+
+    public const string StableWeightTimeoutKey = "stable_weight_timeout_s";
+    public const int DefaultStableWeightTimeoutSeconds = 10;
+    public const int MaxStableWeightTimeoutSeconds = 120;
+
+    private int _stableWeightTimeoutSeconds = DefaultStableWeightTimeoutSeconds;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartWeighInCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CompleteWeighOutCommand))]
+    private bool _isWaitingForStableWeight;
+
+    private bool CanRegisterWeight() => !IsWaitingForStableWeight;
+
+    public void SetStableWeightTimeout(int seconds)
+        => _stableWeightTimeoutSeconds = Math.Clamp(seconds, 0, MaxStableWeightTimeoutSeconds);
+
+    private async Task LoadStableWeightTimeoutAsync()
+    {
+        if (_dbService is null) return;
+        try
+        {
+            SetStableWeightTimeout(await _dbService.GetIntAsync(StableWeightTimeoutKey, DefaultStableWeightTimeoutSeconds));
+        }
+        catch
+        {
+            // Sin acceso a la base se usa el valor por defecto.
+        }
+    }
+
+    /// <summary>
+    /// Devuelve el peso de la báscula en cuanto está estable, o null si no se estabiliza a tiempo o se desconecta.
+    /// En ese caso deja un aviso para el operador y no se debe registrar nada.
+    /// </summary>
+    private async Task<decimal?> WaitForStableWeightAsync(ScaleInstance scale)
+    {
+        if (scale.HasFreshStableWeight)
+            return scale.CurrentWeight;
+
+        var timeoutSeconds = _stableWeightTimeoutSeconds;
+        var timeout = TimeSpan.FromSeconds(timeoutSeconds);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        IsWaitingForStableWeight = true;
+        try
+        {
+            while (watch.Elapsed < timeout)
+            {
+                var remaining = (int)Math.Ceiling((timeout - watch.Elapsed).TotalSeconds);
+                ShowWarning($"Esperando peso estable en {scale.Name}… ({remaining} s). Mantenga el camión detenido.");
+
+                await Task.Delay(100);
+
+                if (!scale.IsConnected)
+                {
+                    ShowWarning($"No se registró el peso: la báscula {scale.Name} se desconectó.");
+                    return null;
+                }
+                if (scale.HasFreshStableWeight)
+                    return scale.CurrentWeight;
+            }
+        }
+        finally
+        {
+            IsWaitingForStableWeight = false;
+        }
+
+        ShowWarning(timeoutSeconds == 0
+            ? $"No se registró el peso: la báscula {scale.Name} no está estable. Espere a que el indicador se ponga verde y vuelva a intentar."
+            : $"No se registró el peso: la báscula {scale.Name} no se estabilizó en {timeoutSeconds} s. "
+              + "Verifique que el camión esté detenido y sin nadie sobre la plataforma, y vuelva a intentar.");
+        return null;
+    }
 
     // Los pesos llegan desde el hilo del puerto serie, que puede seguir activo mientras la app se cierra:
     // si ya no hay aplicación o está cerrándose, se ignora el evento en vez de fallar con un puntero nulo.
@@ -374,7 +462,7 @@ public partial class WeighingViewModel : ObservableObject
 
     // ── Weigh-in ───────────────────────────────────────────
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanRegisterWeight))]
     private async Task StartWeighInAsync()
     {
         if (string.IsNullOrWhiteSpace(LicensePlate))
@@ -390,7 +478,10 @@ public partial class WeighingViewModel : ObservableObject
             return;
         }
 
-        var grossWeight = scale.CurrentWeight;
+        var stableWeight = await WaitForStableWeightAsync(scale);
+        if (stableWeight is null)
+            return;
+        var grossWeight = stableWeight.Value;
 
         _exitCaptured = false;
         var currentExitScale = _scaleManager.GetByName(ExitScaleName);
@@ -428,7 +519,7 @@ public partial class WeighingViewModel : ObservableObject
 
     // ── Weigh-out ──────────────────────────────────────────
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanRegisterWeight))]
     private async Task CompleteWeighOutAsync()
     {
         try
@@ -453,7 +544,10 @@ public partial class WeighingViewModel : ObservableObject
                 return;
             }
 
-            var tareWeight = scale.CurrentWeight;
+            var stableWeight = await WaitForStableWeightAsync(scale);
+            if (stableWeight is null)
+                return;
+            var tareWeight = stableWeight.Value;
 
             if (Math.Abs(record.GrossWeight - tareWeight) < 0.001m)
             {
