@@ -325,6 +325,9 @@ public partial class WeighingViewModel : ObservableObject
     public CameraViewModel? CameraVM { get; set; }
     public ControlsViewModel? ControlsVM { get; set; }
 
+    /// <summary>Barrera y semáforo automáticos (null = sin automatización).</summary>
+    public AccessAutomationViewModel? AccessAutomation { get; set; }
+
     // ── Display helpers ────────────────────────────────────
 
     [ObservableProperty] private string _lastReadingTime = "";
@@ -422,6 +425,15 @@ public partial class WeighingViewModel : ObservableObject
         EntryWeightText = WeightFormat.FormatKg(grossWeight, scale.WeightDecimals);
         IsWeighingIn = true;
         StatusMessage = $"Pesada de entrada: {_currentRecord.TicketNumber}";
+
+        // El pesaje ya está guardado: recién ahora se da paso al vehículo
+        if (AccessAutomation != null)
+        {
+            await AccessAutomation.NotifyWeighingSavedAsync(WeighingStage.Entry, EntryScaleName);
+            if (AccessAutomation.State == AccessFlowState.Fault)
+                StatusMessage += $" · {AccessAutomation.StateText}";
+        }
+
         await LoadActiveWeighingsAsync();
         WeakReferenceMessenger.Default.Send(new WeighingDataChangedMessage());
     }
@@ -477,6 +489,13 @@ public partial class WeighingViewModel : ObservableObject
 
             NewWeighing();
             StatusMessage = $"Pesaje completado: {record.TicketNumber}";
+
+            if (AccessAutomation != null)
+            {
+                await AccessAutomation.NotifyWeighingSavedAsync(WeighingStage.Exit, record.ExitScaleName ?? ExitScaleName);
+                if (AccessAutomation.State == AccessFlowState.Fault)
+                    StatusMessage += $" · {AccessAutomation.StateText}";
+            }
             await LoadActiveWeighingsAsync();
             WeakReferenceMessenger.Default.Send(new WeighingDataChangedMessage());
 

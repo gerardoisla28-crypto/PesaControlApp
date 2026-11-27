@@ -15,6 +15,7 @@ public partial class DashboardWindow : Window
 {
     private readonly DashboardViewModel _dashboardVm;
     private readonly ScaleManager _scaleManager;
+    private readonly AccessAutomationViewModel _accessAutomation;
 
     // La base de datos es realmente asíncrona (PostgreSQL): esperar sus consultas con .GetResult() en el
     // hilo de la interfaz provoca un bloqueo, así que se cargan aquí antes de crear la ventana.
@@ -47,12 +48,17 @@ public partial class DashboardWindow : Window
         var barrierVm = new BarrierViewModel(dbService);
         var trafficLightVm = new TrafficLightViewModel(dbService);
 
-        // Detect if barrier and traffic light share the same serial port (single Arduino)
-        TryWireSharedArduinoService(dbService, barrierVm, trafficLightVm);
-
         var registrosVm = new RegistrosViewModel(dbService, currentUser.Role);
         var usersVm = new UsersViewModel(dbService, currentUser);
         var controlsVm = new ControlsViewModel(dbService, barrierVm, trafficLightVm);
+
+        // Barrera y semáforo automáticos en el pesaje (se encienden en Configuración › Control)
+        _accessAutomation = new AccessAutomationViewModel(dbService, _scaleManager, barrierVm, trafficLightVm)
+        {
+            DefaultScaleName = () => weighingVm.EntryScaleName
+        };
+        controlsVm.Automation = _accessAutomation;
+        weighingVm.AccessAutomation = _accessAutomation;
         var settingsVm = new SettingsViewModel(dbService, _scaleManager, weighingVm, exportImport);
         var catalogsVm = new CatalogsViewModel(dbService);
 
@@ -83,28 +89,38 @@ public partial class DashboardWindow : Window
         });
 
         _ = InitializeCameraAsync(dbService, weighingVm, controlsVm, dvrService);
+        _ = _accessAutomation.InitializeAsync(controlsVm);
         _ = _dashboardVm.LoadModuleConfigAsync(dbService);
     }
 
     private bool _closeConfirmed;
+    private bool _accessSafe;
 
     // Al cerrar la ventana con cambios sin guardar se cancela el cierre y se pregunta; si el usuario
     // confirma, se vuelve a cerrar. La pregunta y el segundo Close() van después del evento: WPF no permite
     // llamar a Close() mientras la ventana se está cerrando y la excepción dejaba la app a medio cerrar.
+    // Con la automatización de acceso encendida, antes de cerrar se deja el semáforo en rojo (estado seguro).
     private void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (_closeConfirmed || !_dashboardVm.HasPendingChanges) return;
+        var needsConfirm = !_closeConfirmed && _dashboardVm.HasPendingChanges;
+        var needsSafeState = !_accessSafe && _accessAutomation.IsEnabled;
+        if (!needsConfirm && !needsSafeState) return;
 
         e.Cancel = true;
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Send, async () =>
         {
             try
             {
-                if (await _dashboardVm.CanLeaveCurrentAsync())
+                if (needsConfirm && !await _dashboardVm.CanLeaveCurrentAsync()) return;
+                _closeConfirmed = true;
+
+                if (needsSafeState)
                 {
-                    _closeConfirmed = true;
-                    Close();
+                    try { await _accessAutomation.ShutdownAsync(); } catch { /* el vigilante del equipo actuará solo */ }
+                    _accessSafe = true;
                 }
+
+                Close();
             }
             catch (Exception ex)
             {
@@ -120,39 +136,6 @@ public partial class DashboardWindow : Window
         var scales = (await repo.GetAllAsync()).Where(c => c.IsActive).OrderBy(c => c.SortOrder).ToList();
         await dbService.LoadScaleOptionsAsync(scales);
         return scales;
-    }
-
-    private static void TryWireSharedArduinoService(DatabaseService dbService, BarrierViewModel barrierVm, TrafficLightViewModel trafficLightVm)
-    {
-        try
-        {
-            using var ctx = dbService.CreateContext();
-            var barrierConfig = ctx.BarrierConfigs.IgnoreQueryFilters().FirstOrDefault(b => b.IsActive);
-            var tlConfig = ctx.TrafficLightConfigs.IgnoreQueryFilters().FirstOrDefault(t => t.IsActive);
-
-            if (barrierConfig == null || tlConfig == null)
-                return;
-
-            bool bothSerial = barrierConfig.ConnectionType == DeviceConnectionType.Serial
-                           && tlConfig.ConnectionType == DeviceConnectionType.Serial;
-
-            bool samePort = string.Equals(barrierConfig.PortName, tlConfig.PortName, StringComparison.OrdinalIgnoreCase)
-                         && barrierConfig.BaudRate == tlConfig.BaudRate;
-
-            if (bothSerial && samePort)
-            {
-                var arduinoService = new ArduinoAccessService();
-                arduinoService.SetBarrierConfig(barrierConfig);
-                arduinoService.SetTrafficLightConfig(tlConfig);
-
-                barrierVm.SetExternalService(arduinoService);
-                trafficLightVm.SetExternalService(arduinoService);
-            }
-        }
-        catch
-        {
-            // Silently ignore — will use separate services as fallback
-        }
     }
 
     private async Task InitializeCameraAsync(DatabaseService dbService, WeighingViewModel weighingVm, ControlsViewModel controlsVm, IDvrService dvrService)

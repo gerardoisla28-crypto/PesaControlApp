@@ -4,11 +4,24 @@ using PesaControl.Core.Services;
 
 namespace PesaControl.UI.Services;
 
-public class ArduinoAccessService : IBarrierService, ITrafficLightService, IAccessDeviceInfo, IDisposable
+/// <summary>
+/// Barrera y semáforo en una placa Arduino con el sketch <c>arduino_access_control.ino</c>, por un solo puerto serie.
+/// Con el sketch nuevo (CAPS responde <c>WDT=1</c>) arma el vigilante del Arduino: si deja de recibir el pulso
+/// de vida de la app, el propio Arduino pone el semáforo en rojo.
+/// </summary>
+public class ArduinoAccessService : IBarrierService, ITrafficLightService, IAccessDeviceInfo, IAccessDeviceHealth, IDisposable
 {
+    private const int HeartbeatIntervalMs = 2000;
+    /// <summary>Segundos sin noticias de la app tras los que el Arduino pasa a rojo solo.</summary>
+    private const int WatchdogSeconds = 8;
+    private const int FailuresBeforeUnhealthy = 2;
+
     /// <summary>Salidas que el equipo dijo tener (se llena al conectar).</summary>
     public bool HasBarrier { get; private set; } = true;
     public bool HasTrafficLight { get; private set; } = true;
+
+    /// <summary>El sketch admite PING y WDT (vigilante propio).</summary>
+    public bool SupportsWatchdog { get; private set; }
 
     private SerialPort? _serial;
     private BarrierConfig? _barrierConfig;
@@ -16,13 +29,21 @@ public class ArduinoAccessService : IBarrierService, ITrafficLightService, IAcce
     private TrafficLightColor _currentColor = TrafficLightColor.Off;
     private int _connectCount;
     private readonly SemaphoreSlim _serialLock = new(1, 1);
+    private Timer? _heartbeat;
+    private bool _heartbeatEnabled; // lo enciende la automatización del pesaje
+    private bool _watchdogArmed;
+    private int _failures;
+    private bool _healthy;
     private bool _disposed;
 
     public string Name => _barrierConfig?.Name ?? _trafficLightConfig?.Name ?? "Arduino";
     public bool IsConnected => _serial?.IsOpen == true;
+    public bool IsHealthy => IsConnected && _healthy;
 
     public event EventHandler<bool>? ConnectionStatusChanged;
     public event EventHandler<string>? ErrorOccurred;
+    public event EventHandler<bool>? HealthChanged;
+    public event EventHandler? OutputsReset;
 
     public void SetBarrierConfig(BarrierConfig config) => _barrierConfig = config;
     public void SetTrafficLightConfig(TrafficLightConfig config) => _trafficLightConfig = config;
@@ -34,20 +55,17 @@ public class ArduinoAccessService : IBarrierService, ITrafficLightService, IAcce
         await ConnectInternalAsync(config.PortName, config.BaudRate);
     }
 
-    public Task<bool> GetStatusAsync()
+    public async Task<bool> GetStatusAsync()
     {
-        if (_serial?.IsOpen != true)
+        // Sin barrera instalada no hay nada que consultar
+        if (!HasBarrier)
         {
-            ErrorOccurred?.Invoke(this, "Arduino no conectado");
-            throw new InvalidOperationException("Arduino no conectado");
+            EnsureOpen();
+            return false;
         }
 
-        // Sin barrera instalada no hay nada que consultar
-        if (!HasBarrier) return Task.FromResult(false);
-
-        _serial.WriteLine("STATUS");
-        var response = _serial.ReadLine()?.Trim().ToUpper();
-        return Task.FromResult(response == "OPEN" || response == "1");
+        var response = await QueryAsync("STATUS", "OPEN", "CLOSE");
+        return response?.StartsWith("OPEN", StringComparison.OrdinalIgnoreCase) == true;
     }
 
     public async Task OpenAsync()
@@ -82,26 +100,118 @@ public class ArduinoAccessService : IBarrierService, ITrafficLightService, IAcce
         _currentColor = color;
     }
 
-    public Task<TrafficLightColor> GetColorAsync()
+    public async Task<TrafficLightColor> GetColorAsync()
     {
-        if (_serial?.IsOpen != true)
+        if (!HasTrafficLight)
         {
-            ErrorOccurred?.Invoke(this, "Arduino no conectado");
-            throw new InvalidOperationException("Arduino no conectado");
+            EnsureOpen();
+            return TrafficLightColor.Off;
         }
 
-        if (!HasTrafficLight) return Task.FromResult(TrafficLightColor.Off);
-
-        _serial.WriteLine("COLOR");
-        var response = _serial.ReadLine()?.Trim().ToUpper();
-
-        var color = response switch
+        var response = (await QueryAsync("COLOR", "RED", "GRN", "GREEN", "OFF"))?.ToUpperInvariant();
+        return response switch
         {
             "RED" => TrafficLightColor.Red,
             "GRN" or "GREEN" => TrafficLightColor.Green,
             _ => TrafficLightColor.Off
         };
-        return Task.FromResult(color);
+    }
+
+    // --- Pulso de vida ---
+    public void SetHeartbeat(bool enabled)
+    {
+        _heartbeatEnabled = enabled;
+        if (enabled && IsConnected)
+        {
+            StartHeartbeat();
+        }
+        else
+        {
+            StopHeartbeat();
+            if (_watchdogArmed) _ = DisarmWatchdogAsync();
+        }
+    }
+
+    private void StartHeartbeat()
+    {
+        if (!_heartbeatEnabled) return;
+        _heartbeat ??= new Timer(_ => _ = HeartbeatAsync(), null, 200, HeartbeatIntervalMs);
+    }
+
+    private void StopHeartbeat()
+    {
+        _heartbeat?.Dispose();
+        _heartbeat = null;
+    }
+
+    private async Task HeartbeatAsync()
+    {
+        // Si hay una orden en curso se espera a la siguiente vuelta
+        if (!await _serialLock.WaitAsync(0)) return;
+        try
+        {
+            var serial = _serial;
+            if (serial?.IsOpen != true) return;
+
+            var ok = await Task.Run(() =>
+            {
+                if (SupportsWatchdog)
+                {
+                    if (!_watchdogArmed)
+                    {
+                        serial.WriteLine($"WDT {WatchdogSeconds}");
+                        if (ReadResponse(serial, "WDT") == null) return false;
+                        _watchdogArmed = true;
+                    }
+                    serial.DiscardInBuffer();
+                    serial.WriteLine("PING");
+                    var pong = ReadResponse(serial, "PONG");
+                    if (pong?.Contains("RED", StringComparison.OrdinalIgnoreCase) == true)
+                    {
+                        _currentColor = TrafficLightColor.Red;
+                        OutputsReset?.Invoke(this, EventArgs.Empty);
+                    }
+                    return pong != null;
+                }
+
+                // Sketch antiguo: basta con que conteste a una consulta
+                serial.DiscardInBuffer();
+                if (HasBarrier)
+                {
+                    serial.WriteLine("STATUS");
+                    return ReadResponse(serial, "OPEN", "CLOSE") != null;
+                }
+                serial.WriteLine("COLOR");
+                return ReadResponse(serial, "RED", "GRN", "OFF") != null;
+            });
+            RegisterResult(ok);
+        }
+        catch
+        {
+            RegisterResult(false);
+        }
+        finally
+        {
+            _serialLock.Release();
+        }
+    }
+
+    private async Task DisarmWatchdogAsync()
+    {
+        await _serialLock.WaitAsync();
+        try
+        {
+            if (_serial?.IsOpen == true)
+            {
+                _serial.WriteLine("WDT 0");
+                _watchdogArmed = false;
+            }
+        }
+        catch { /* si el puerto ya no está, el vigilante del Arduino actuará solo */ }
+        finally
+        {
+            _serialLock.Release();
+        }
     }
 
     // --- Shared Disconnect ---
@@ -115,7 +225,15 @@ public class ArduinoAccessService : IBarrierService, ITrafficLightService, IAcce
 
             if (_connectCount == 0 && _serial?.IsOpen == true)
             {
+                StopHeartbeat();
+                if (_watchdogArmed)
+                {
+                    // Desconexión ordenada: el Arduino no debe tomarla por una caída
+                    try { _serial.WriteLine("WDT 0"); } catch { }
+                    _watchdogArmed = false;
+                }
                 _serial.Close();
+                SetHealthy(false);
                 ConnectionStatusChanged?.Invoke(this, false);
             }
         }
@@ -148,6 +266,8 @@ public class ArduinoAccessService : IBarrierService, ITrafficLightService, IAcce
                     var caps = await Task.Run(() => Handshake(serial));
                     HasBarrier = caps.barrier;
                     HasTrafficLight = caps.light;
+                    SupportsWatchdog = caps.watchdog;
+                    _watchdogArmed = false;
                 }
                 catch
                 {
@@ -157,7 +277,10 @@ public class ArduinoAccessService : IBarrierService, ITrafficLightService, IAcce
                     throw;
                 }
 
+                _failures = 0;
+                SetHealthy(true);
                 ConnectionStatusChanged?.Invoke(this, true);
+                StartHeartbeat();
             }
             _connectCount++;
         }
@@ -176,7 +299,7 @@ public class ArduinoAccessService : IBarrierService, ITrafficLightService, IAcce
     /// Le pregunta al equipo qué tiene instalado ("CAPS"). Si el sketch es antiguo y no conoce
     /// ese comando, prueba con "STATUS" y asume barrera + semáforo. Si no responde nada, falla.
     /// </summary>
-    private static (bool barrier, bool light) Handshake(SerialPort serial)
+    private static (bool barrier, bool light, bool watchdog) Handshake(SerialPort serial)
     {
         // El Arduino se reinicia al abrir el puerto: darle tiempo a arrancar
         Thread.Sleep(1800);
@@ -193,7 +316,7 @@ public class ArduinoAccessService : IBarrierService, ITrafficLightService, IAcce
                 if (response != null)
                 {
                     var upper = response.ToUpperInvariant();
-                    return (upper.Contains("BARRIER=1"), upper.Contains("LIGHT=1"));
+                    return (upper.Contains("BARRIER=1"), upper.Contains("LIGHT=1"), upper.Contains("WDT=1"));
                 }
             }
 
@@ -201,7 +324,7 @@ public class ArduinoAccessService : IBarrierService, ITrafficLightService, IAcce
             serial.DiscardInBuffer();
             serial.WriteLine("STATUS");
             var legacy = ReadResponse(serial, "OPEN", "CLOSE");
-            if (legacy != null) return (true, true);
+            if (legacy != null) return (true, true, false);
 
             throw new InvalidOperationException(
                 $"No hay un equipo de control de acceso respondiendo en {serial.PortName}");
@@ -215,30 +338,62 @@ public class ArduinoAccessService : IBarrierService, ITrafficLightService, IAcce
     private static string? ReadResponse(SerialPort serial, params string[] prefixes)
     {
         var deadline = DateTime.UtcNow.AddMilliseconds(1500);
-        while (DateTime.UtcNow < deadline)
+        var oldTimeout = serial.ReadTimeout;
+        serial.ReadTimeout = 1200;
+        try
         {
-            try
+            while (DateTime.UtcNow < deadline)
             {
-                var line = serial.ReadLine().Trim();
-                if (prefixes.Any(p => line.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
-                    return line;
+                try
+                {
+                    var line = serial.ReadLine().Trim();
+                    if (prefixes.Any(p => line.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+                        return line;
+                }
+                catch (TimeoutException)
+                {
+                    return null;
+                }
             }
-            catch (TimeoutException)
-            {
-                return null;
-            }
+            return null;
         }
-        return null;
+        finally
+        {
+            serial.ReadTimeout = oldTimeout;
+        }
     }
 
-    private async Task SendCommandAsync(string command)
+    private void EnsureOpen()
+    {
+        if (_serial?.IsOpen == true) return;
+        ErrorOccurred?.Invoke(this, "Arduino no conectado");
+        throw new InvalidOperationException("Arduino no conectado");
+    }
+
+    private async Task<string?> QueryAsync(string command, params string[] prefixes)
     {
         await _serialLock.WaitAsync();
         try
         {
-            if (_serial?.IsOpen != true)
-                throw new InvalidOperationException("Arduino no conectado");
-            _serial.WriteLine(command);
+            EnsureOpen();
+            var serial = _serial!;
+            string? response;
+            try
+            {
+                response = await Task.Run(() =>
+                {
+                    serial.DiscardInBuffer();
+                    serial.WriteLine(command);
+                    return ReadResponse(serial, prefixes);
+                });
+            }
+            catch (Exception ex) when (ex is not InvalidOperationException)
+            {
+                response = null;
+            }
+
+            RegisterResult(response != null);
+            return response;
         }
         finally
         {
@@ -246,10 +401,61 @@ public class ArduinoAccessService : IBarrierService, ITrafficLightService, IAcce
         }
     }
 
+    private async Task SendCommandAsync(string command)
+    {
+        await _serialLock.WaitAsync();
+        try
+        {
+            EnsureOpen();
+            try
+            {
+                _serial!.WriteLine(command);
+            }
+            catch (Exception ex)
+            {
+                // Cable suelto o puerto que desapareció: el equipo deja de estar disponible
+                RegisterResult(false, immediate: true);
+                var msg = $"No se pudo enviar {command} al Arduino: {ex.Message}";
+                ErrorOccurred?.Invoke(this, msg);
+                throw new InvalidOperationException(msg, ex);
+            }
+        }
+        finally
+        {
+            _serialLock.Release();
+        }
+    }
+
+    private void RegisterResult(bool ok, bool immediate = false)
+    {
+        if (ok)
+        {
+            _failures = 0;
+            SetHealthy(true);
+            return;
+        }
+
+        _failures++;
+        if (immediate || _failures >= FailuresBeforeUnhealthy)
+        {
+            SetHealthy(false);
+            // Al volver a contestar habrá que armar de nuevo el vigilante (el Arduino pudo reiniciarse)
+            _watchdogArmed = false;
+        }
+    }
+
+    private void SetHealthy(bool healthy)
+    {
+        if (_healthy == healthy) return;
+        _healthy = healthy;
+        HealthChanged?.Invoke(this, healthy);
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
+        StopHeartbeat();
         _serial?.Dispose();
         _serialLock.Dispose();
     }

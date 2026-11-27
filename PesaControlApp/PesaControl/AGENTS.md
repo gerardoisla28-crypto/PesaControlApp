@@ -10,6 +10,7 @@ PesaControl.core/         → PesaControl.Core (class lib, net10.0): modelos, pr
 PesaControl.data/         → PesaControl.Data (class lib, net10.0): EF Core: SQLite (almacén local del puesto) y PostgreSQL (servidor central), repositorios, exportación
 PesaControl.Provisioner/  → consola para crear el SuperAdmin inicial (referencia Data)
 SerialTest/               → consola de prueba del puerto serie
+PesaControl.Tests/        → pruebas xUnit (net10.0) de Core y Data: flujo de barrera/semáforo, Modbus con un módulo TCP simulado, almacén SQLite
 arduino/arduino_access_control/ → sketch .ino (barrera con servo + semáforo con 2 relés, ASCII a 9600 baud)
 ```
 
@@ -32,7 +33,8 @@ El archivo de solución es `.slnx` (formato XML de VS2022+, no el `.sln` clásic
 - **Tickets numerados por puesto**: `LocalWeighingDataService.CreateAsync` asigna `CÓDIGO-AAAA-MM-NNNN` en la misma transacción que guarda el pesaje; el código de puesto (`station_code`, 1 a 4 caracteres) se pide al primer arranque y no viaja en los respaldos.
 - **Estado de sincronización**: cada `WeighingRecord` tiene `ModifiedAt`, `SyncStatus` (`Pending`/`Synced`) y `SyncedAt`. `LocalDbContext.SaveChanges` los fija en cada guardado; para marcar `Synced` usar `ExecuteUpdate` (no pasa por `SaveChanges`), con la condición `ModifiedAt == valor subido`.
 - **Pesaje**: `ScaleManager`, `WeighingService` y protocolos `IWeighingProtocol` (Sensocar A12, Sensoc, Modbus RTU/TCP, serial, autodetección).
-- **Acceso**: `IBarrierService` / `ITrafficLightService` con implementaciones Modbus y Arduino (`ArduinoAccessService` en UI).
+- **Acceso**: `IBarrierService` / `ITrafficLightService`. Cada equipo (Configuración › Control) guarda una fila de barrera y una de semáforo con el mismo nombre y comparte una sola conexión: `ArduinoAccessService` (UI, serie) o `ModbusAccessService` (Core, RTU/TCP sobre `ModbusClient`; barrera por bobina mantenida o pulso, semáforo por bobinas o registro). Ambos implementan `IAccessDeviceHealth` (pulso de vida).
+- **Automatización del pesaje**: `AccessFlowController` (Core, sin temporizadores propios, probado en `PesaControl.Tests`) decide semáforo y barrera: libre → color de reposo, vehículo sobre la báscula → rojo, pesada guardada → verde y barrera abierta, barrera cerrada solo con la báscula vacía el tiempo configurado; si falla la báscula o el equipo → rojo y la barrera no se mueve sola. `AccessAutomationViewModel` (UI) lo alimenta cada 500 ms y desde `WeighingViewModel` tras guardar. La configuración es del puesto (`SystemConfigs`, clave `access_automation`, JSON) y viene apagada.
 - **Tickets**: `ITicketPrinter` con `EscPosPrinter` y `WindowsPrinter`.
 - **Datos**: migraciones EF por proveedor en `Migrations/Sqlite` y `Migrations/Postgres` (`InitialCreate`), exportación/importación (`ExportImportService`), Excel y PDF.
 - **Usuarios**: roles en `UserRoles` (SuperAdmin, Admin, Operator, Viewer); `AuthService` en UI.
@@ -43,9 +45,12 @@ El archivo de solución es `.slnx` (formato XML de VS2022+, no el `.sln` clásic
 dotnet build ./PesaControl/PesaControl.slnx
 dotnet run --project ./PesaControl/PesaControl.UI.csproj
 dotnet run --project ./PesaControl.Provisioner   # crear SuperAdmin (pide ruta de la base local, usuario y contraseña)
+dotnet test ./PesaControl.Tests                  # pruebas automáticas (no necesitan Windows ni hardware)
 ```
 
-No hay proyectos de pruebas automatizadas.
+En Linux, la interfaz WPF compila con `-p:EnableWindowsTargeting=true` (no se puede ejecutar).
+
+Sketch Arduino nuevo: `CAPS` responde `WDT=1`; `PING`/`PONG` y `WDT n` arman un vigilante que pone el semáforo en rojo si la app deja de comunicarse. La app sigue funcionando con el sketch antiguo (sin vigilante).
 
 ## Gotchas
 

@@ -134,8 +134,8 @@
                     <StackPanel Orientation="Horizontal">
                         <ComboBox ItemsSource="{Binding Devices}"
                                   SelectedItem="{Binding SelectedDevice}"
-                                  DisplayMemberPath="Name"
-                                  Width="260" Height="32"
+                                  DisplayMemberPath="DisplayName"
+                                  Width="320" Height="32"
                                   VerticalContentAlignment="Center"
                                   Margin="0,0,8,0" />
                         <Button Content="+ Agregar" Command="{Binding AddDeviceCommand}"
@@ -150,6 +150,10 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Button Content="⚙ Automatización" Command="{Binding Automation.OpenEditorCommand}"
+                                Style="{StaticResource PrimaryButton}"
+                                ToolTip="Abrir la barrera y cambiar el semáforo solos durante el pesaje"
+                                Height="32" MinWidth="130" FontSize="13" Padding="12,0" Margin="0,0,12,0" />
                         <Button Content="Conectar" Command="{Binding ConnectCommand}"
                                 Style="{StaticResource SuccessButton}"
                                 Height="32" MinWidth="110" FontSize="13" Padding="12,0" Margin="0,0,6,0" />
@@ -190,6 +194,11 @@
                     <TextBlock Text="ESTADO" Style="{StaticResource StatusLabel}" />
                     <TextBlock Text="{Binding StatusMessage}" FontSize="18" FontWeight="SemiBold"
                                TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Foreground="{StaticResource TextSecondaryBrush}">
+                        <Run Text="Automático:" FontWeight="SemiBold" />
+                        <Run Text="{Binding Automation.StateText, Mode=OneWay}" />
+                    </TextBlock>
                 </StackPanel>
             </Grid>
         </Border>
@@ -474,37 +483,206 @@
         <!-- ── Device editor overlay (unificado) ── -->
         <Grid Visibility="{Binding IsDeviceEditorOpen, Converter={StaticResource BoolToVisibilityConverter}}"
               Background="#80000000" Panel.ZIndex="100" Grid.RowSpan="3">
-            <Border Style="{StaticResource CardPanel}" Width="420"
+            <Border Style="{StaticResource CardPanel}" Width="480"
                     HorizontalAlignment="Center" VerticalAlignment="Center" Padding="20">
-                <StackPanel>
-                    <TextBlock Text="Configurar Dispositivo Arduino"
-                               Style="{StaticResource SectionTitle}" FontSize="18" Margin="0,0,0,12" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="620">
+                    <StackPanel>
+                        <TextBlock Text="Configurar equipo de acceso"
+                                   Style="{StaticResource SectionTitle}" FontSize="18" Margin="0,0,0,12" />
 
-                    <Label Content="Nombre del dispositivo" Style="{StaticResource FormLabel}" />
-                    <TextBox Text="{Binding EditingName}" Margin="0,0,0,8" />
+                        <Label Content="Nombre del equipo" Style="{StaticResource FormLabel}" />
+                        <TextBox Text="{Binding EditingName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
 
-                    <Label Content="Puerto COM" Style="{StaticResource FormLabel}" />
-                    <ComboBox ItemsSource="{Binding AvailablePorts}"
-                              SelectedItem="{Binding EditingPort}"
-                              Margin="0,0,0,8" />
+                        <Label Content="Tipo de equipo" Style="{StaticResource FormLabel}" />
+                        <ComboBox ItemsSource="{Binding DeviceTypeNames}"
+                                  SelectedIndex="{Binding EditingTypeIndex}"
+                                  Margin="0,0,0,8" />
 
-                    <Label Content="BaudRate" Style="{StaticResource FormLabel}" />
-                    <ComboBox ItemsSource="{Binding BaudRates}"
-                              SelectedItem="{Binding EditingBaudRate}"
-                              Margin="0,0,0,8" />
+                        <!-- Puerto serie (Arduino y Modbus RTU) -->
+                        <StackPanel Visibility="{Binding IsSerialType, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <Label Content="Puerto COM" Style="{StaticResource FormLabel}" />
+                            <ComboBox ItemsSource="{Binding AvailablePorts}"
+                                      SelectedItem="{Binding EditingPort}"
+                                      Margin="0,0,0,8" />
 
-                    <TextBlock Text="Este dispositivo controlará tanto la barrera como el semáforo a través de un único puerto serie."
-                               TextWrapping="Wrap" FontSize="11"
-                               Foreground="{StaticResource TextMutedBrush}"
-                               Margin="0,0,0,12" />
+                            <Label Content="BaudRate" Style="{StaticResource FormLabel}" />
+                            <ComboBox ItemsSource="{Binding BaudRates}"
+                                      SelectedItem="{Binding EditingBaudRate}"
+                                      Margin="0,0,0,8" />
+                        </StackPanel>
 
-                    <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
-                        <Button Content="Guardar" Command="{Binding SaveDeviceCommand}"
-                                Style="{StaticResource SuccessButton}" Margin="0,0,8,0" />
-                        <Button Content="Cancelar" Command="{Binding CancelDeviceEditorCommand}"
-                                Style="{StaticResource DangerButton}" />
-                    </WrapPanel>
-                </StackPanel>
+                        <!-- Red (Modbus TCP) -->
+                        <Grid Visibility="{Binding IsTcpType, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="110" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,8,0">
+                                <Label Content="Dirección IP" Style="{StaticResource FormLabel}" />
+                                <TextBox Text="{Binding EditingIp, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <Label Content="Puerto" Style="{StaticResource FormLabel}" />
+                                <TextBox Text="{Binding EditingTcpPortText, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Visibility="{Binding IsArduinoType, Converter={StaticResource BoolToVisibilityConverter}}"
+                                   Text="La placa Arduino controla la barrera y el semáforo por un único puerto serie. Al conectar, informa qué salidas tiene instaladas."
+                                   TextWrapping="Wrap" FontSize="11"
+                                   Foreground="{StaticResource TextMutedBrush}"
+                                   Margin="0,0,0,12" />
+
+                        <!-- Modbus: direcciones de la barrera y del semáforo -->
+                        <StackPanel Visibility="{Binding IsModbusType, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <Label Content="Unidad Modbus (esclavo)" Style="{StaticResource FormLabel}" />
+                            <TextBox Text="{Binding EditingSlaveIdText, UpdateSourceTrigger=PropertyChanged}" Width="110"
+                                     HorizontalAlignment="Left" Margin="0,0,0,10" />
+
+                            <TextBlock Text="BARRERA" FontWeight="Bold" FontSize="12" Margin="0,4,0,2" />
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,6,0">
+                                    <Label Content="Bobina abrir" Style="{StaticResource FormLabel}" />
+                                    <TextBox Text="{Binding EditingOpenCoilText, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="0,0,6,0">
+                                    <Label Content="Pulso (ms)" Style="{StaticResource FormLabel}" />
+                                    <TextBox Text="{Binding EditingPulseMsText, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <Label Content="Bobina cerrar" Style="{StaticResource FormLabel}" />
+                                    <TextBox Text="{Binding EditingCloseCoilText, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="Pulso 0: la bobina de abrir queda activa mientras la barrera está abierta. Con pulso, se activa un momento la bobina de abrir o la de cerrar."
+                                       TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,10" />
+
+                            <TextBlock Text="SEMÁFORO" FontWeight="Bold" FontSize="12" Margin="0,4,0,2" />
+                            <ComboBox ItemsSource="{Binding LightModeNames}"
+                                      SelectedIndex="{Binding EditingLightModeIndex}"
+                                      Margin="0,0,0,6" />
+
+                            <Grid Visibility="{Binding IsCoilLight, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,6,0">
+                                    <Label Content="Bobina luz roja" Style="{StaticResource FormLabel}" />
+                                    <TextBox Text="{Binding EditingRedCoilText, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <Label Content="Bobina luz verde" Style="{StaticResource FormLabel}" />
+                                    <TextBox Text="{Binding EditingGreenCoilText, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Visibility="{Binding IsRegisterLight, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,6,0">
+                                    <Label Content="Registro" Style="{StaticResource FormLabel}" />
+                                    <TextBox Text="{Binding EditingRegisterText, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="0,0,6,0">
+                                    <Label Content="Rojo" Style="{StaticResource FormLabel}" />
+                                    <TextBox Text="{Binding EditingRedValueText, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Margin="0,0,6,0">
+                                    <Label Content="Verde" Style="{StaticResource FormLabel}" />
+                                    <TextBox Text="{Binding EditingGreenValueText, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="3">
+                                    <Label Content="Apagado" Style="{StaticResource FormLabel}" />
+                                    <TextBox Text="{Binding EditingOffValueText, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+
+                        <TextBlock Text="{Binding EditingError}" Foreground="{StaticResource AccentRedBrush}"
+                                   TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0" />
+
+                        <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
+                            <Button Content="Guardar" Command="{Binding SaveDeviceCommand}"
+                                    Style="{StaticResource SuccessButton}" Margin="0,0,8,0" />
+                            <Button Content="Cancelar" Command="{Binding CancelDeviceEditorCommand}"
+                                    Style="{StaticResource DangerButton}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- ── Automatización del pesaje ── -->
+        <Grid Visibility="{Binding Automation.IsEditorOpen, Converter={StaticResource BoolToVisibilityConverter}, FallbackValue=Collapsed}"
+              DataContext="{Binding Automation}"
+              Background="#80000000" Panel.ZIndex="100" Grid.RowSpan="3">
+            <Border Style="{StaticResource CardPanel}" Width="500"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Padding="20">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="620">
+                    <StackPanel>
+                        <TextBlock Text="Automatización en Pesaje"
+                                   Style="{StaticResource SectionTitle}" FontSize="18" Margin="0,0,0,6" />
+                        <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,12"
+                                   Text="Con la báscula libre el semáforo queda en el color elegido; con un vehículo encima pasa a rojo; al guardar la pesada pasa a verde y se abre la barrera. La barrera se cierra sola solo cuando la báscula queda vacía." />
+
+                        <CheckBox Content="Activar la automatización en este puesto" FontWeight="SemiBold"
+                                  IsChecked="{Binding EditEnabled}" Margin="0,0,0,10" />
+
+                        <StackPanel IsEnabled="{Binding EditEnabled}">
+                            <CheckBox Content="Abrir la barrera al guardar la pesada de entrada"
+                                      IsChecked="{Binding EditOpenOnEntry}" Margin="0,0,0,6" />
+                            <CheckBox Content="Abrir la barrera al guardar la pesada de salida"
+                                      IsChecked="{Binding EditOpenOnExit}" Margin="0,0,0,10" />
+
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,8,0">
+                                    <Label Content="Peso mínimo de vehículo (kg)" Style="{StaticResource FormLabel}" />
+                                    <TextBox Text="{Binding EditThresholdText, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <Label Content="Cerrar tras báscula vacía (s)" Style="{StaticResource FormLabel}" />
+                                    <TextBox Text="{Binding EditCloseDelayText, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Label Content="Semáforo con la báscula libre" Style="{StaticResource FormLabel}" />
+                            <ComboBox ItemsSource="{Binding IdleLightOptions}"
+                                      SelectedIndex="{Binding EditIdleLightIndex}" Margin="0,0,0,10" />
+
+                            <CheckBox Content="Conectar el equipo al abrir la app"
+                                      IsChecked="{Binding EditAutoConnect}" Margin="0,0,0,6" />
+                            <CheckBox Content="Pulso de vida: si la app deja de responder, el semáforo pasa a rojo"
+                                      IsChecked="{Binding EditHeartbeat}" Margin="0,0,0,6" />
+                        </StackPanel>
+
+                        <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,6,0,0"
+                                   Text="Fallo seguro: si la báscula o el equipo dejan de responder, el semáforo pasa a rojo y la barrera no se mueve sola; el pesaje se guarda igual y el operador puede usar los botones." />
+
+                        <TextBlock Text="{Binding EditorError}" Foreground="{StaticResource AccentRedBrush}"
+                                   TextWrapping="Wrap" FontSize="12" Margin="0,8,0,0" />
+
+                        <WrapPanel HorizontalAlignment="Right" Margin="0,12,0,0">
+                            <Button Content="Guardar" Command="{Binding SaveCommand}"
+                                    Style="{StaticResource SuccessButton}" Margin="0,0,8,0" />
+                            <Button Content="Cancelar" Command="{Binding CancelCommand}"
+                                    Style="{StaticResource DangerButton}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
             </Border>
         </Grid>
     </Grid>

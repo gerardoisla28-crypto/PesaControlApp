@@ -113,6 +113,42 @@ public class DatabaseService
         await context.SaveChangesAsync();
     }
 
+    // ── Automatización de barrera y semáforo (de este puesto) ──
+
+    public const string AccessAutomationKey = "access_automation";
+
+    public async Task<AccessAutomationSettings> GetAccessAutomationAsync()
+    {
+        await using var context = CreateContext();
+        var json = await context.SystemConfigs
+            .Where(c => c.Key == AccessAutomationKey)
+            .Select(c => c.Value)
+            .FirstOrDefaultAsync();
+        if (string.IsNullOrWhiteSpace(json)) return new AccessAutomationSettings();
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<AccessAutomationSettings>(json) ?? new AccessAutomationSettings();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Valor dañado: se vuelve a la configuración por defecto (automatización apagada)
+            return new AccessAutomationSettings();
+        }
+    }
+
+    public async Task SaveAccessAutomationAsync(AccessAutomationSettings settings)
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(settings.Normalized());
+        if (json.Length > MaxConfigValueLength)
+            throw new ArgumentException("La configuración de la automatización es demasiado larga (nombre del equipo).");
+
+        await using var context = CreateContext();
+        var row = await context.SystemConfigs.FirstOrDefaultAsync(c => c.Key == AccessAutomationKey);
+        if (row is null) context.SystemConfigs.Add(new SystemConfig { Key = AccessAutomationKey, Value = json });
+        else row.Value = json;
+        await context.SaveChangesAsync();
+    }
+
     // ── Preferencias simples de este puesto (sí/no) ──────────
 
     public async Task<bool> GetFlagAsync(string key, bool defaultValue)
