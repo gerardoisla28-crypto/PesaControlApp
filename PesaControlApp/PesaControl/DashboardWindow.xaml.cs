@@ -157,8 +157,15 @@ public partial class DashboardWindow : Window
 
     private async Task InitializeCameraAsync(DatabaseService dbService, WeighingViewModel weighingVm, ControlsViewModel controlsVm, IDvrService dvrService)
     {
+        try { await PhotoStorage.LoadSettingsAsync(dbService); }
+        catch (Exception ex)
+        {
+            // Sin la configuración se usa la carpeta local: las fotos se siguen guardando, pero se deja constancia.
+            AppLog.Error("Fotos", "No se pudo leer la configuración de fotos; se usa la carpeta local", ex);
+        }
+
         var cameraService = new CameraService();
-        weighingVm.SetCameraService(cameraService);
+        weighingVm.SetPhotoSources(cameraService, dvrService);
 
         var cameraVm = new CameraViewModel(cameraService, dvrService, dbService);
 

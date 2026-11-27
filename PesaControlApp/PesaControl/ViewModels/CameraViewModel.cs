@@ -98,6 +98,82 @@ public partial class CameraViewModel : ObservableObject
     public ObservableCollection<DvrConfig> DvrConfigs { get; } = [];
     public int[] ChannelNumbers => [1, 2, 3, 4];
 
+    // ── Fotos de los pesajes ──
+    // Carpeta raíz (vacía = carpeta local del equipo) y canales del DVR que se fotografían en entrada y salida.
+    [ObservableProperty] private string _photosRoot = "";
+    [ObservableProperty] private bool _photoDvrChannel1 = true;
+    [ObservableProperty] private bool _photoDvrChannel2 = true;
+    [ObservableProperty] private bool _photoDvrChannel3 = true;
+    [ObservableProperty] private bool _photoDvrChannel4 = true;
+    [ObservableProperty] private string _photoSettingsStatus = "";
+
+    public string DefaultPhotosRoot => DatabaseSettings.DefaultPhotosDirectory;
+
+    private void LoadPhotoSettings()
+    {
+        PhotosRoot = DatabaseSettings.ConfiguredPhotosDirectory ?? "";
+        var channels = PhotoStorage.DvrChannels;
+        PhotoDvrChannel1 = channels.Contains(1);
+        PhotoDvrChannel2 = channels.Contains(2);
+        PhotoDvrChannel3 = channels.Contains(3);
+        PhotoDvrChannel4 = channels.Contains(4);
+        var env = Environment.GetEnvironmentVariable(DatabaseSettings.PhotosEnvironmentVariable);
+        PhotoSettingsStatus = string.IsNullOrWhiteSpace(env)
+            ? $"Las fotos se guardan en {PhotoStorage.Root}"
+            : $"La variable {DatabaseSettings.PhotosEnvironmentVariable} fija la carpeta en {env}";
+    }
+
+    [RelayCommand]
+    private void BrowsePhotosRoot()
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Carpeta donde se guardan las fotos de los pesajes" };
+        if (Directory.Exists(PhotoStorage.Root)) dialog.InitialDirectory = PhotoStorage.Root;
+        if (dialog.ShowDialog() == true) PhotosRoot = dialog.FolderName;
+    }
+
+    [RelayCommand]
+    private async Task SavePhotoSettingsAsync()
+    {
+        var root = string.IsNullOrWhiteSpace(PhotosRoot) ? null : PhotosRoot.Trim();
+        try
+        {
+            // Se comprueba que se pueda escribir antes de guardar: una carpeta compartida sin permisos
+            // dejaría todos los pesajes sin fotos.
+            if (root is not null)
+            {
+                Directory.CreateDirectory(root);
+                var probe = Path.Combine(root, $".pesacontrol-prueba-{Guid.NewGuid():N}.tmp");
+                await File.WriteAllTextAsync(probe, "ok");
+                File.Delete(probe);
+            }
+
+            var channels = new[] { PhotoDvrChannel1, PhotoDvrChannel2, PhotoDvrChannel3, PhotoDvrChannel4 }
+                .Select((on, i) => (on, channel: i + 1)).Where(c => c.on).Select(c => c.channel);
+            await PhotoStorage.SaveSettingsAsync(_dbService, root, channels);
+            PhotoSettingsStatus = $"Guardado. Las fotos nuevas se guardan en {PhotoStorage.Root}";
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Fotos", $"No se pudo guardar la carpeta de fotos «{root}»", ex);
+            PhotoSettingsStatus = $"No se guardó: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void OpenErrorLog()
+    {
+        try
+        {
+            Directory.CreateDirectory(AppLog.Directory);
+            var target = File.Exists(AppLog.CurrentFile) ? AppLog.CurrentFile : AppLog.Directory;
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            PhotoSettingsStatus = $"No se pudo abrir el registro ({AppLog.Directory}): {ex.Message}";
+        }
+    }
+
     public CameraViewModel(ICameraService cameraService, IDvrService dvrService, DatabaseService dbService)
     {
         _cameraService = cameraService;
@@ -120,6 +196,7 @@ public partial class CameraViewModel : ObservableObject
         _ = LoadCamerasAsync();
         _ = LoadDvrConfigsAsync();
         _ = LoadShowCameraAsync();
+        LoadPhotoSettings();
     }
 
     // ── Existing camera commands ──

@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Fotos del Pesaje"
-        Height="450" Width="700"
+        Height="560" Width="720"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize"
         Background="{StaticResource SurfaceDarkBrush}"
@@ -13,6 +13,13 @@
             <Setter Property="CornerRadius" Value="6" />
             <Setter Property="Padding" Value="8" />
         </Style>
+        <!-- Cada foto con el nombre de la fuente (cámara o canal del DVR) -->
+        <DataTemplate x:Key="PhotoTemplate">
+            <StackPanel Width="320" Margin="0,0,8,8">
+                <TextBlock Text="{Binding Label}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                <Image Source="{Binding Source}" MaxHeight="240" Stretch="Uniform" />
+            </StackPanel>
+        </DataTemplate>
     </Window.Resources>
     <Grid Margin="15">
         <Grid.RowDefinitions>
@@ -30,20 +37,24 @@
                 <Border Style="{StaticResource PhotoBox}" Margin="0,0,0,10"
                         Visibility="{Binding HasEntryPhoto, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
-                        <TextBlock Text="Foto de entrada" FontWeight="Bold" Margin="0,0,0,6" />
-                        <Image Source="{Binding EntryPhotoSource}"
-                               MaxHeight="300"
-                               Stretch="Uniform" />
+                        <TextBlock Text="Fotos de entrada" FontWeight="Bold" Margin="0,0,0,6" />
+                        <ItemsControl ItemsSource="{Binding EntryPhotos}" ItemTemplate="{StaticResource PhotoTemplate}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
                     </StackPanel>
                 </Border>
 
                 <Border Style="{StaticResource PhotoBox}"
                         Visibility="{Binding HasExitPhoto, Converter={StaticResource BoolToVis}}">
                     <StackPanel>
-                        <TextBlock Text="Foto de salida" FontWeight="Bold" Margin="0,0,0,6" />
-                        <Image Source="{Binding ExitPhotoSource}"
-                               MaxHeight="300"
-                               Stretch="Uniform" />
+                        <TextBlock Text="Fotos de salida" FontWeight="Bold" Margin="0,0,0,6" />
+                        <ItemsControl ItemsSource="{Binding ExitPhotos}" ItemTemplate="{StaticResource PhotoTemplate}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
                     </StackPanel>
                 </Border>
 

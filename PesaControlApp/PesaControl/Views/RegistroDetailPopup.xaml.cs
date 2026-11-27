@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using PesaControl.Core.Models;
+using PesaControl.Data.Data;
 using PesaControl.UI.Services;
 using PesaControl.UI.Views;
 
@@ -26,9 +27,7 @@ public partial class RegistroDetailPopup : Window
     public string StatusText { get; }
     public Brush StatusColor { get; }
     public WeighingRecord Record { get; }
-    public bool HasPhotos =>
-        (!string.IsNullOrEmpty(Record.PhotoPath) && File.Exists(Record.PhotoPath)) ||
-        (!string.IsNullOrEmpty(Record.PhotoPathExit) && File.Exists(Record.PhotoPathExit));
+    public bool HasPhotos => PhotoStorage.HasAny(Record.PhotoPath) || PhotoStorage.HasAny(Record.PhotoPathExit);
 
     public RegistroDetailPopup(WeighingRecord record)
     {
