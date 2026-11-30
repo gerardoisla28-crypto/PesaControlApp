@@ -203,15 +203,13 @@
             </Grid>
         </Border>
 
-        <!-- 3. Barrera y semáforo, cada uno en su tarjeta -->
-        <Grid Grid.Row="2" Margin="0,10,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+        <!-- 3. Barrera y semáforo, cada uno en su tarjeta. UniformGrid reparte el ancho solo entre
+             las tarjetas visibles: si un módulo no está instalado, la otra ocupa todo el espacio. -->
+        <UniformGrid Grid.Row="2" Margin="0,10,0,0" Rows="1">
 
             <!-- Barrera -->
-            <Border Grid.Column="0" Style="{StaticResource DisplayPanel}" Padding="24,20" Margin="0,0,8,0">
+            <Border Style="{StaticResource DisplayPanel}" Padding="24,20" Margin="0,0,4,0"
+                    Visibility="{Binding Modules.BarrierEnabled, Converter={StaticResource BoolToVisibilityConverter}, FallbackValue=Visible}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -337,7 +335,8 @@
             </Border>
 
             <!-- Semáforo -->
-            <Border Grid.Column="1" Style="{StaticResource DisplayPanel}" Padding="24,20" Margin="8,0,0,0">
+            <Border Style="{StaticResource DisplayPanel}" Padding="24,20" Margin="4,0,0,0"
+                    Visibility="{Binding Modules.TrafficLightEnabled, Converter={StaticResource BoolToVisibilityConverter}, FallbackValue=Visible}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -478,7 +477,7 @@
                     </Border>
                 </Grid>
             </Border>
-        </Grid>
+        </UniformGrid>
 
         <!-- ── Device editor overlay (unificado) ── -->
         <Grid Visibility="{Binding IsDeviceEditorOpen, Converter={StaticResource BoolToVisibilityConverter}}"

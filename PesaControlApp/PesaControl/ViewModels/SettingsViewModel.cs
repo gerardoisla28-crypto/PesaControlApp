@@ -25,7 +25,8 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     // Pestañas "Cámaras" y "Control": antes eran secciones del menú; ahora solo las ve quien entra a Configuración.
     [ObservableProperty] private CameraViewModel? _cameraVM;
     [ObservableProperty] private ControlsViewModel? _controlsVM;
-    [ObservableProperty] private bool _isControlModuleEnabled = true;
+    /// <summary>Módulos adicionales del puesto: ocultan las pestañas Cámaras y Control cuando no están instalados.</summary>
+    [ObservableProperty] private ModulesViewModel? _modules;
 
     public SettingsViewModel(DatabaseService db, ScaleManager? scaleManager = null, WeighingViewModel? weighingVm = null, ExportImportService? exportImport = null)
     {
@@ -107,7 +108,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     private bool IsTabDirty(int tab) => tab switch
     {
         ScalesTabIndex => ScaleDirty,
-        StationTabIndex => StationCodeDirty,
+        StationTabIndex => StationCodeDirty || Modules?.HasChanges == true,
         NetworkTabIndex => NetworkDirty,
         ControlTabIndex => ControlsVM?.HasUnsavedChanges == true,
         _ => false
@@ -133,7 +134,8 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         switch (tab)
         {
             case StationTabIndex:
-                return await TrySaveStationCodeAsync();
+                if (StationCodeDirty && !await TrySaveStationCodeAsync()) return false;
+                return Modules is not { HasChanges: true } || await Modules.SaveAsync();
             case NetworkTabIndex:
                 await SaveConfigAsync();
                 return !NetworkDirty;
@@ -154,6 +156,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
             case StationTabIndex:
                 StationCode = _savedStationCode;
                 StationCodeError = "";
+                Modules?.DiscardEdits();
                 break;
             case NetworkTabIndex:
                 SelectedModeName = _savedModeName;

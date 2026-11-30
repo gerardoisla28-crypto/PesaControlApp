@@ -29,10 +29,13 @@ public partial class AccessAutomationViewModel : ObservableObject, IAccessOutput
     public Func<string>? DefaultScaleName { get; set; }
     private string? _lastWeighingScaleName;
 
+    private readonly ModulesViewModel _modules;
+
     public AccessAutomationViewModel(DatabaseService dbService, ScaleManager scaleManager,
-        BarrierViewModel barrierVm, TrafficLightViewModel trafficLightVm)
+        BarrierViewModel barrierVm, TrafficLightViewModel trafficLightVm, ModulesViewModel modules)
     {
         _dbService = dbService;
+        _modules = modules;
         _scaleManager = scaleManager;
         _barrierVm = barrierVm;
         _trafficLightVm = trafficLightVm;
@@ -89,14 +92,26 @@ public partial class AccessAutomationViewModel : ObservableObject, IAccessOutput
             StateText = $"No se pudo leer la configuración: {ex.Message}";
         }
 
-        IsEnabled = Settings.Enabled;
-        await _controller.ApplySettingsAsync(Settings, DateTime.Now);
-        RefreshState();
+        await ReapplyAsync();
         _timer.Start();
 
         // Conectar solo con la automatización encendida: al abrir el puerto el Arduino se reinicia y mueve la barrera.
-        if (Settings.Enabled && Settings.AutoConnect && !_barrierVm.IsConnected)
+        if (IsEnabled && Settings.AutoConnect && !_barrierVm.IsConnected)
             await controls.ConnectByNameAsync(Settings.DeviceName);
+    }
+
+    /// <summary>
+    /// Aplica la configuración teniendo en cuenta los módulos instalados: sin barrera ni semáforo
+    /// la automatización queda apagada aunque esté marcada.
+    /// </summary>
+    public async Task ReapplyAsync()
+    {
+        var effective = Settings.Normalized();
+        effective.Enabled = Settings.Enabled && _modules.AccessEnabled;
+        IsEnabled = effective.Enabled;
+        _health?.SetHeartbeat(effective.Enabled && effective.Heartbeat);
+        await _controller.ApplySettingsAsync(effective, DateTime.Now);
+        RefreshState();
     }
 
     /// <summary>Recuerda el equipo conectado a mano para conectarlo solo la próxima vez.</summary>
@@ -162,8 +177,8 @@ public partial class AccessAutomationViewModel : ObservableObject, IAccessOutput
 
     // ── IAccessOutputs (lo que el controlador manda al equipo) ──
 
-    public bool HasBarrier => _barrierVm.IsConnected && _barrierVm.HasBarrier;
-    public bool HasTrafficLight => _trafficLightVm.IsConnected && _trafficLightVm.HasTrafficLight;
+    public bool HasBarrier => _modules.BarrierEnabled && _barrierVm.IsConnected && _barrierVm.HasBarrier;
+    public bool HasTrafficLight => _modules.TrafficLightEnabled && _trafficLightVm.IsConnected && _trafficLightVm.HasTrafficLight;
     public bool IsHealthy => _barrierVm.IsConnected && (_health?.IsHealthy ?? true);
 
     public Task<bool> SetLightAsync(TrafficLightColor color) => _trafficLightVm.SetColorSafeAsync(color);
@@ -183,7 +198,7 @@ public partial class AccessAutomationViewModel : ObservableObject, IAccessOutput
         {
             _health = health;
             _health.OutputsReset += OnOutputsReset;
-            _health.SetHeartbeat(Settings.Enabled && Settings.Heartbeat);
+            _health.SetHeartbeat(IsEnabled && Settings.Heartbeat);
         }
 
         // Equipo recién conectado (el Arduino se reinicia al abrir el puerto): volver a mandar el estado
@@ -287,10 +302,7 @@ public partial class AccessAutomationViewModel : ObservableObject, IAccessOutput
         }
 
         Settings = settings;
-        IsEnabled = settings.Enabled;
-        _health?.SetHeartbeat(settings.Enabled && settings.Heartbeat);
-        await _controller.ApplySettingsAsync(settings, DateTime.Now);
-        RefreshState();
+        await ReapplyAsync();
         IsEditorOpen = false;
     }
 

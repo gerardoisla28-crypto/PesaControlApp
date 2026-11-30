@@ -113,6 +113,61 @@ public class DatabaseService
         await context.SaveChangesAsync();
     }
 
+    // ── Módulos adicionales instalados en este puesto ─────────
+
+    public const string ModuleCameraKey = "module_camera";
+    public const string ModuleBarrierKey = "module_barrier";
+    public const string ModuleTrafficLightKey = "module_traffic_light";
+    // Clave anterior (sin pantalla para cambiarla): "false" apagaba barrera y semáforo juntos.
+    private const string LegacyControlModuleKey = "module_control_enabled";
+
+    /// <summary>True si ya se eligieron los módulos de este puesto (si no, se preguntan al arrancar).</summary>
+    public async Task<bool> HasModuleSelectionAsync()
+    {
+        await using var context = CreateContext();
+        return await context.SystemConfigs.AnyAsync(c =>
+            c.Key == ModuleCameraKey || c.Key == ModuleBarrierKey || c.Key == ModuleTrafficLightKey);
+    }
+
+    /// <summary>Sin elección guardada se asume todo instalado (así se comportaba la app antes de existir esta opción).</summary>
+    public async Task<InstalledModules> GetInstalledModulesAsync()
+    {
+        await using var context = CreateContext();
+        var values = await context.SystemConfigs
+            .Where(c => c.Key == ModuleCameraKey || c.Key == ModuleBarrierKey
+                     || c.Key == ModuleTrafficLightKey || c.Key == LegacyControlModuleKey)
+            .ToDictionaryAsync(c => c.Key, c => c.Value);
+
+        var legacyAccess = !values.TryGetValue(LegacyControlModuleKey, out var legacy) || legacy != "false";
+        bool Flag(string key, bool fallback) => values.TryGetValue(key, out var v) ? v == "1" : fallback;
+
+        return new InstalledModules(
+            Flag(ModuleCameraKey, true),
+            Flag(ModuleBarrierKey, legacyAccess),
+            Flag(ModuleTrafficLightKey, legacyAccess));
+    }
+
+    public async Task SaveInstalledModulesAsync(InstalledModules modules)
+    {
+        await using var context = CreateContext();
+        foreach (var (key, on) in new[]
+                 {
+                     (ModuleCameraKey, modules.Camera),
+                     (ModuleBarrierKey, modules.Barrier),
+                     (ModuleTrafficLightKey, modules.TrafficLight)
+                 })
+        {
+            var row = await context.SystemConfigs.FirstOrDefaultAsync(c => c.Key == key);
+            if (row is null) context.SystemConfigs.Add(new SystemConfig { Key = key, Value = on ? "1" : "0" });
+            else row.Value = on ? "1" : "0";
+        }
+
+        var legacy = await context.SystemConfigs.FirstOrDefaultAsync(c => c.Key == LegacyControlModuleKey);
+        if (legacy != null) context.SystemConfigs.Remove(legacy);
+
+        await context.SaveChangesAsync();
+    }
+
     // ── Automatización de barrera y semáforo (de este puesto) ──
 
     public const string AccessAutomationKey = "access_automation";

@@ -39,6 +39,9 @@ public partial class ControlsViewModel : ObservableObject, IUnsavedChanges
     /// <summary>Automatización del pesaje (se asigna al crear el panel).</summary>
     public AccessAutomationViewModel? Automation { get; set; }
 
+    /// <summary>Módulos instalados: la pantalla Control solo muestra la barrera y el semáforo que existen.</summary>
+    public ModulesViewModel? Modules { get; set; }
+
     private readonly Task _devicesLoaded;
 
     /// <summary>Servicio único de barrera + semáforo del equipo conectado (Arduino o Modbus).</summary>

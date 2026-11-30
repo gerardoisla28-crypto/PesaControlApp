@@ -328,6 +328,9 @@ public partial class WeighingViewModel : ObservableObject
     /// <summary>Barrera y semáforo automáticos (null = sin automatización).</summary>
     public AccessAutomationViewModel? AccessAutomation { get; set; }
 
+    /// <summary>Módulos adicionales instalados (cámara, barrera, semáforo).</summary>
+    public ModulesViewModel? Modules { get; set; }
+
     // ── Display helpers ────────────────────────────────────
 
     [ObservableProperty] private string _lastReadingTime = "";

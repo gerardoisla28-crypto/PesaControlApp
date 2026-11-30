@@ -69,6 +69,38 @@ public class AccessSettingsStorageTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Modules_default_to_all_installed_until_chosen()
+    {
+        await _db.InitializeAsync();
+
+        Assert.False(await _db.HasModuleSelectionAsync());
+        Assert.Equal(InstalledModules.All, await _db.GetInstalledModulesAsync());
+
+        await _db.SaveInstalledModulesAsync(new InstalledModules(Camera: false, Barrier: true, TrafficLight: false));
+
+        Assert.True(await _db.HasModuleSelectionAsync());
+        var loaded = await _db.GetInstalledModulesAsync();
+        Assert.Equal(new InstalledModules(false, true, false), loaded);
+        Assert.True(loaded.AccessControl);
+    }
+
+    [Fact]
+    public async Task Legacy_control_flag_off_turns_off_barrier_and_light()
+    {
+        await _db.InitializeAsync();
+        await using (var ctx = _db.CreateContext())
+        {
+            ctx.SystemConfigs.Add(new SystemConfig { Key = "module_control_enabled", Value = "false" });
+            await ctx.SaveChangesAsync();
+        }
+
+        var modules = await _db.GetInstalledModulesAsync();
+        Assert.True(modules.Camera);
+        Assert.False(modules.AccessControl);
+        Assert.False(await _db.HasModuleSelectionAsync()); // se vuelve a preguntar al arrancar
+    }
+
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

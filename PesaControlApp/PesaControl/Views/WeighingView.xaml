@@ -93,7 +93,8 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="340" />
+            <!-- Auto: sin módulos visibles la columna derecha desaparece y el pesaje usa todo el ancho -->
+            <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
         <!-- IZQUIERDA: básculas + formulario + acciones + pesajes del día -->
@@ -487,7 +488,7 @@
         </ScrollViewer>
 
         <!-- DERECHA: cámara, barrera y semáforo -->
-        <views:WeighingSidebarView Grid.Column="2" />
+        <views:WeighingSidebarView Grid.Column="2" Width="340" />
 
         <GridSplitter Grid.Column="1" Width="0" />
     </Grid>

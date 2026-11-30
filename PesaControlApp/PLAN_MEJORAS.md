@@ -12,7 +12,8 @@ Objetivo: dejar PesaControl terminado y estable para empezar a venderlo, tomando
 - [x] **Vigilante en el Arduino**: con el sketch nuevo, si la app deja de enviar el pulso de vida (8 s) el propio Arduino pone el semáforo en rojo. Lectura de órdenes por línea completa (antes una orden podía partirse).
 - [x] **Modbus RTU y TCP desde la pantalla Control**: unidad, bobina de barrera (mantenida o pulso con bobina de cerrar), semáforo por bobinas (rojo/verde, nunca los dos a la vez) o por registro. Se reemplazaron `ModbusBarrierService`/`ModbusTrafficLightService`, que no leían la respuesta de las escrituras, por `ModbusAccessService` (una conexión compartida, cada orden espera respuesta). Migración `AddAccessDeviceOptions` en SQLite y PostgreSQL.
 - [x] Conexión automática del equipo al abrir la app (solo con la automatización encendida) y semáforo del mismo equipo que la barrera (antes se tomaba el primero de la lista).
-- [x] **Primer proyecto de pruebas** (`PesaControl.Tests`, 25 pruebas): flujo completo, fallas, Modbus contra un módulo TCP simulado y guardado en SQLite.
+- [x] **Módulos opcionales** (cámara, barrera, semáforo): se eligen en el primer arranque y en Configuración › Puesto. Lo no instalado desaparece de Pesaje (incluida la columna derecha completa si queda vacía), de las pestañas de Configuración y de la pantalla Control; al activarlo vuelve a aparecer sin reiniciar. Una barrera o semáforo instalado pero desconectado ahora se muestra con el aviso "Equipo desconectado" en vez de ocultarse.
+- [x] **Primer proyecto de pruebas** (`PesaControl.Tests`, 27 pruebas): flujo completo, fallas, Modbus contra un módulo TCP simulado y guardado en SQLite.
 
 ### Pendiente de este tramo
 - [ ] Reflashear el Arduino con el sketch nuevo y probar en la estación: ciclo entrada/salida, cable desconectado y app cerrada a la fuerza (el semáforo debe quedar en rojo a los 8 s). El sketch no se compiló en esta tanda.

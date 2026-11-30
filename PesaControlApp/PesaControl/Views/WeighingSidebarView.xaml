@@ -7,12 +7,13 @@
              d:DesignHeight="600" d:DesignWidth="340"
              Foreground="{StaticResource TextPrimaryBrush}">
     <UserControl.Resources>
-        <!-- Tarjeta de la cámara: solo si hay cámara detectada (configurada) Y el administrador quiere mostrarla -->
+        <!-- Tarjeta de la cámara: módulo instalado, cámara configurada y el administrador quiere mostrarla -->
         <Style x:Key="CameraCardStyle" TargetType="Border" BasedOn="{StaticResource CardPanel}">
             <Setter Property="Visibility" Value="Collapsed" />
             <Style.Triggers>
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding Modules.CameraEnabled}" Value="True" />
                         <Condition Binding="{Binding CameraVM.HasCameras}" Value="True" />
                         <Condition Binding="{Binding CameraVM.ShowCameraInWeighing}" Value="True" />
                     </MultiDataTrigger.Conditions>
@@ -21,43 +22,65 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Tarjeta de la barrera: solo si hay un equipo conectado Y tiene barrera instalada -->
+        <!-- Tarjeta de la barrera: módulo instalado y visible en Pesaje. Si el equipo está desconectado se muestra
+             igual (con el aviso), para que el operador lo note; se oculta solo si el equipo informa que no tiene barrera. -->
         <Style x:Key="BarrierCardStyle" TargetType="Border" BasedOn="{StaticResource CardPanel}">
             <Setter Property="Visibility" Value="Collapsed" />
             <Style.Triggers>
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions>
-                        <Condition Binding="{Binding ControlsVM.BarrierVM.IsConnected}" Value="True" />
-                        <Condition Binding="{Binding ControlsVM.BarrierVM.HasBarrier}" Value="True" />
+                        <Condition Binding="{Binding Modules.BarrierEnabled}" Value="True" />
                         <Condition Binding="{Binding ControlsVM.ShowBarrierInWeighing}" Value="True" />
                     </MultiDataTrigger.Conditions>
                     <Setter Property="Visibility" Value="Visible" />
                 </MultiDataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding ControlsVM.BarrierVM.IsConnected}" Value="True" />
+                        <Condition Binding="{Binding ControlsVM.BarrierVM.HasBarrier}" Value="False" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </MultiDataTrigger>
             </Style.Triggers>
         </Style>
 
-        <!-- Tarjeta del semáforo: solo si hay un equipo conectado Y tiene semáforo instalado -->
-        <Style x:Key="HiddenUntilConnectedCard" TargetType="Border" BasedOn="{StaticResource CardPanel}">
+        <!-- Tarjeta del semáforo: mismo criterio que la barrera -->
+        <Style x:Key="TrafficLightCardStyle" TargetType="Border" BasedOn="{StaticResource CardPanel}">
             <Setter Property="Visibility" Value="Collapsed" />
             <Style.Triggers>
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions>
-                        <Condition Binding="{Binding ControlsVM.BarrierVM.IsConnected}" Value="True" />
-                        <Condition Binding="{Binding ControlsVM.TrafficLightVM.HasTrafficLight}" Value="True" />
+                        <Condition Binding="{Binding Modules.TrafficLightEnabled}" Value="True" />
                         <Condition Binding="{Binding ControlsVM.ShowTrafficLightInWeighing}" Value="True" />
                     </MultiDataTrigger.Conditions>
                     <Setter Property="Visibility" Value="Visible" />
                 </MultiDataTrigger>
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions>
-                        <Condition Binding="{Binding ControlsVM.TrafficLightVM.IsConnected}" Value="True" />
-                        <Condition Binding="{Binding ControlsVM.TrafficLightVM.HasTrafficLight}" Value="True" />
-                        <Condition Binding="{Binding ControlsVM.ShowTrafficLightInWeighing}" Value="True" />
+                        <Condition Binding="{Binding ControlsVM.BarrierVM.IsConnected}" Value="True" />
+                        <Condition Binding="{Binding ControlsVM.TrafficLightVM.HasTrafficLight}" Value="False" />
                     </MultiDataTrigger.Conditions>
-                    <Setter Property="Visibility" Value="Visible" />
+                    <Setter Property="Visibility" Value="Collapsed" />
                 </MultiDataTrigger>
             </Style.Triggers>
         </Style>
+
+        <!-- Aviso dentro de las tarjetas cuando el equipo de acceso no está conectado -->
+        <Style x:Key="DisconnectedNotice" TargetType="TextBlock">
+            <Setter Property="Text" Value="Equipo desconectado" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource AccentOrangeBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ControlsVM.BarrierVM.IsConnected}" Value="False">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="TrafficLightCircle" TargetType="Ellipse">
             <Setter Property="Width" Value="48" />
             <Setter Property="Height" Value="48" />
@@ -79,11 +102,12 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <!-- ═══════ CAMERA SECTION ═══════ -->
-        <Border Style="{StaticResource CameraCardStyle}" Padding="10" Margin="0,0,0,8">
+        <Border x:Name="CameraCard" Style="{StaticResource CameraCardStyle}" Padding="10" Margin="0,0,0,8">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -151,18 +175,20 @@
         </Border>
 
         <!-- ═══════ ACCESS CONTROL SECTION ═══════ -->
-        <Border Grid.Row="1" Style="{StaticResource BarrierCardStyle}" Padding="10">
+        <Border x:Name="BarrierCard" Grid.Row="1" Style="{StaticResource BarrierCardStyle}" Padding="10" Margin="0,0,0,8">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <TextBlock Text="CONTROL ACCESO" FontSize="11" FontWeight="Bold"
-                           Foreground="{StaticResource TextSecondaryBrush}"
-                           Margin="0,0,0,10" />
+                <StackPanel>
+                    <TextBlock Text="BARRERA" FontSize="11" FontWeight="Bold"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               Margin="0,0,0,10" />
+                    <TextBlock Style="{StaticResource DisconnectedNotice}" />
+                </StackPanel>
 
                 <!-- Dibujo de la barrera: se levanta al abrir y baja al cerrar -->
                 <Viewbox Grid.Row="1" Width="170" Stretch="Uniform" HorizontalAlignment="Center" Margin="0,0,0,12">
@@ -264,29 +290,18 @@
                             MinWidth="100" />
                 </WrapPanel>
 
-                <!-- Estado de la automatización (solo si está encendida) -->
-                <Border Grid.Row="3" Margin="0,10,0,0" Padding="8,6" CornerRadius="4"
-                        Background="{StaticResource SurfaceLightBrush}"
-                        Visibility="{Binding ControlsVM.Automation.IsEnabled, Converter={StaticResource BoolToVisibilityConverter}, FallbackValue=Collapsed}">
-                    <StackPanel>
-                        <TextBlock Text="{Binding ControlsVM.Automation.StateTitle}" FontSize="11" FontWeight="Bold"
-                                   HorizontalAlignment="Center" />
-                        <TextBlock Text="{Binding ControlsVM.Automation.StateText}" FontSize="11" TextWrapping="Wrap"
-                                   TextAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
-                    </StackPanel>
-                </Border>
-
             </Grid>
         </Border>
 
         <!-- ═══════ SEMÁFORO (contenedor propio) ═══════ -->
-        <Border Grid.Row="2" Style="{StaticResource HiddenUntilConnectedCard}" Padding="10" Margin="0,8,0,0"
+        <Border x:Name="TrafficLightCard" Grid.Row="2" Style="{StaticResource TrafficLightCardStyle}" Padding="10" Margin="0,0,0,8"
                 VerticalAlignment="Top">
                     <StackPanel HorizontalAlignment="Center">
                         <TextBlock Text="SEMÁFORO" FontSize="11" FontWeight="Bold"
                                    HorizontalAlignment="Center"
                                    Foreground="{StaticResource TextSecondaryBrush}"
                                    Margin="0,0,0,12" />
+                        <TextBlock Style="{StaticResource DisconnectedNotice}" />
 
                         <!-- Carcasa del semáforo (solo las luces sobre fondo oscuro) -->
                         <Border CornerRadius="16" Padding="12,16" BorderThickness="3"
@@ -404,6 +419,17 @@
                                        Foreground="White" FontSize="12" />
                         </Border>
                     </StackPanel>
+        </Border>
+
+        <!-- ═══════ AUTOMATIZACIÓN (solo si está encendida) ═══════ -->
+        <Border x:Name="AutomationCard" Grid.Row="3" Style="{StaticResource CardPanel}" Padding="8,6" VerticalAlignment="Top"
+                Visibility="{Binding ControlsVM.Automation.IsEnabled, Converter={StaticResource BoolToVisibilityConverter}, FallbackValue=Collapsed}">
+            <StackPanel>
+                <TextBlock Text="{Binding ControlsVM.Automation.StateTitle}" FontSize="11" FontWeight="Bold"
+                           HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding ControlsVM.Automation.StateText}" FontSize="11" TextWrapping="Wrap"
+                           TextAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+            </StackPanel>
         </Border>
     </Grid>
 </UserControl>

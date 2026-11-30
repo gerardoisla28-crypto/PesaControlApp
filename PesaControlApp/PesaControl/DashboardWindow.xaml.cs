@@ -30,10 +30,14 @@ public partial class DashboardWindow : Window
         using var configCtx = dbService.CreateContext();
         var sysConfigs = await new Repository<SystemConfig>(configCtx).GetAllAsync();
 
-        return new DashboardWindow(currentUser, dbService, scaleManager, sysConfigs);
+        var modules = new ModulesViewModel(dbService);
+        await modules.LoadAsync();
+
+        return new DashboardWindow(currentUser, dbService, scaleManager, sysConfigs, modules);
     }
 
-    private DashboardWindow(User currentUser, DatabaseService dbService, ScaleManager scaleManager, List<SystemConfig> sysConfigs)
+    private DashboardWindow(User currentUser, DatabaseService dbService, ScaleManager scaleManager, List<SystemConfig> sysConfigs,
+        ModulesViewModel modules)
     {
         InitializeComponent();
 
@@ -53,12 +57,14 @@ public partial class DashboardWindow : Window
         var controlsVm = new ControlsViewModel(dbService, barrierVm, trafficLightVm);
 
         // Barrera y semáforo automáticos en el pesaje (se encienden en Configuración › Control)
-        _accessAutomation = new AccessAutomationViewModel(dbService, _scaleManager, barrierVm, trafficLightVm)
+        _accessAutomation = new AccessAutomationViewModel(dbService, _scaleManager, barrierVm, trafficLightVm, modules)
         {
             DefaultScaleName = () => weighingVm.EntryScaleName
         };
         controlsVm.Automation = _accessAutomation;
+        controlsVm.Modules = modules;
         weighingVm.AccessAutomation = _accessAutomation;
+        weighingVm.Modules = modules;
         var settingsVm = new SettingsViewModel(dbService, _scaleManager, weighingVm, exportImport);
         var catalogsVm = new CatalogsViewModel(dbService);
 
@@ -66,6 +72,7 @@ public partial class DashboardWindow : Window
 
         _dashboardVm = new DashboardViewModel(currentUser)
         {
+            Modules = modules,
             WeighingVM = weighingVm,
             RegistrosVM = registrosVm,
             ControlsVM = controlsVm,
@@ -78,6 +85,17 @@ public partial class DashboardWindow : Window
 
         // Cámaras y Control viven dentro de Configuración (solo el administrador las ve)
         settingsVm.ControlsVM = controlsVm;
+        settingsVm.Modules = modules;
+
+        // Al cambiar los módulos instalados: lo apagado se desconecta y la automatización se ajusta
+        modules.Changed += async (_, _) =>
+        {
+            if (!modules.AccessEnabled && barrierVm.IsConnected)
+                await controlsVm.DisconnectCommand.ExecuteAsync(null);
+            if (!modules.CameraEnabled && _dashboardVm.CameraVM is { } cam && cam.IsPreviewRunning)
+                await cam.DisconnectCameraCommand.ExecuteAsync(null);
+            await _accessAutomation.ReapplyAsync();
+        };
 
         DataContext = _dashboardVm;
         Closing += OnWindowClosing;
@@ -90,7 +108,6 @@ public partial class DashboardWindow : Window
 
         _ = InitializeCameraAsync(dbService, weighingVm, controlsVm, dvrService);
         _ = _accessAutomation.InitializeAsync(controlsVm);
-        _ = _dashboardVm.LoadModuleConfigAsync(dbService);
     }
 
     private bool _closeConfirmed;
