@@ -253,6 +253,28 @@ public class DatabaseService
         await context.SaveChangesAsync();
     }
 
+    // ── Preferencias numéricas de este puesto ──────────────
+
+    public async Task<int> GetIntAsync(string key, int defaultValue)
+    {
+        await using var context = CreateContext();
+        var value = await context.SystemConfigs
+            .Where(c => c.Key == key)
+            .Select(c => c.Value)
+            .FirstOrDefaultAsync();
+        return int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : defaultValue;
+    }
+
+    public async Task SetIntAsync(string key, int value)
+    {
+        var text = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        await using var context = CreateContext();
+        var row = await context.SystemConfigs.FirstOrDefaultAsync(c => c.Key == key);
+        if (row is null) context.SystemConfigs.Add(new SystemConfig { Key = key, Value = text });
+        else row.Value = text;
+        await context.SaveChangesAsync();
+    }
+
     public async Task<bool> HasAdminAsync()
     {
         await using var context = CreateContext();

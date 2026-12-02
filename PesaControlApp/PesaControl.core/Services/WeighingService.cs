@@ -17,6 +17,8 @@ public class WeighingService
     public int DetectedDecimals { get; private set; }
     public bool IsStable { get; private set; }
     public WeightReading? LastReading { get; private set; }
+    // Momento (UTC) de la última lectura válida: sirve para no dar por estable un peso que dejó de llegar.
+    public DateTime LastUpdateUtc { get; private set; }
     public int StableWindowSize { get; set; } = 5;
     public decimal ToleranceKg { get; set; } = 2m;
 
@@ -99,6 +101,7 @@ public class WeighingService
             DetectedDecimals = Math.Max(DetectedDecimals, Math.Clamp((decimal.GetBits(reading.Value)[3] >> 16) & 0xFF, 0, WeightFormat.MaxDecimals));
 
         CurrentWeight = reading.Value;
+        LastUpdateUtc = DateTime.UtcNow;
         WeightUpdated?.Invoke(this, CurrentWeight);
 
         _readingsWindow.Add(CurrentWeight);

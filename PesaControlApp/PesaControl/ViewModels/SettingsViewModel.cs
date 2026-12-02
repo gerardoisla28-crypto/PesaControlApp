@@ -194,6 +194,55 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         }
     }
 
+    // ── Peso estable (Puesto) ─────────────────────────────
+    // Segundos que se espera a que la báscula informe peso estable al marcar entrada o salida.
+
+    [ObservableProperty] private string _stableWeightTimeoutText = WeighingViewModel.DefaultStableWeightTimeoutSeconds.ToString();
+    [ObservableProperty] private string _stableWeightTimeoutError = "";
+    [ObservableProperty] private string _stableWeightTimeoutMessage = "";
+
+    private int _savedStableWeightTimeout = WeighingViewModel.DefaultStableWeightTimeoutSeconds;
+
+    partial void OnStableWeightTimeoutTextChanged(string value)
+    {
+        StableWeightTimeoutError = "";
+        StableWeightTimeoutMessage = "";
+    }
+
+    private bool StableWeightTimeoutDirty => StableWeightTimeoutText.Trim() != _savedStableWeightTimeout.ToString();
+
+    [RelayCommand]
+    private async Task SaveStableWeightTimeoutAsync() => await TrySaveStableWeightTimeoutAsync();
+
+    private async Task<bool> TrySaveStableWeightTimeoutAsync()
+    {
+        var max = WeighingViewModel.MaxStableWeightTimeoutSeconds;
+        if (!int.TryParse(StableWeightTimeoutText.Trim(), out var seconds) || seconds < 0 || seconds > max)
+        {
+            StableWeightTimeoutError = $"Ingrese un número entero de segundos entre 0 y {max}.";
+            ShowTab(StationTabIndex);
+            return false;
+        }
+
+        try
+        {
+            await _db.SetIntAsync(WeighingViewModel.StableWeightTimeoutKey, seconds);
+            _savedStableWeightTimeout = seconds;
+            StableWeightTimeoutText = seconds.ToString();
+            _weighingVm?.SetStableWeightTimeout(seconds);
+            StableWeightTimeoutMessage = seconds == 0
+                ? "Guardado. Solo se registrará si el peso ya está estable al pulsar."
+                : $"Guardado. Se esperarán hasta {seconds} s a que el peso se estabilice.";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            StableWeightTimeoutError = $"No se pudo guardar: {ex.Message}";
+            ShowTab(StationTabIndex);
+            return false;
+        }
+    }
+
     // ── Cambios sin guardar ───────────────────────────────
 
     private const int StationTabIndex = 1;
@@ -222,7 +271,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     {
         TicketsTabIndex => TicketPrinterDirty,
         ScalesTabIndex => ScaleDirty,
-        StationTabIndex => StationCodeDirty || Modules?.HasChanges == true,
+        StationTabIndex => StationCodeDirty || StableWeightTimeoutDirty || Modules?.HasChanges == true,
         NetworkTabIndex => NetworkDirty,
         ControlTabIndex => ControlsVM?.HasUnsavedChanges == true,
         _ => false
@@ -250,6 +299,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         {
             case StationTabIndex:
                 if (StationCodeDirty && !await TrySaveStationCodeAsync()) return false;
+                if (StableWeightTimeoutDirty && !await TrySaveStableWeightTimeoutAsync()) return false;
                 return Modules is not { HasChanges: true } || await Modules.SaveAsync();
             case NetworkTabIndex:
                 await SaveConfigAsync();
@@ -274,6 +324,8 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
                 StationCode = _savedStationCode;
                 StationCodeError = "";
                 Modules?.DiscardEdits();
+                StableWeightTimeoutText = _savedStableWeightTimeout.ToString();
+                StableWeightTimeoutError = "";
                 break;
             case NetworkTabIndex:
                 SelectedModeName = _savedModeName;
@@ -542,6 +594,9 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         var dict = configs.ToDictionary(c => c.Key, c => c.Value);
         var stationCode = await _db.GetStationCodeAsync() ?? "";
         var ticketSettings = await _ticketPrintService.LoadSettingsAsync();
+        var stableTimeout = Math.Clamp(
+            await _db.GetIntAsync(WeighingViewModel.StableWeightTimeoutKey, WeighingViewModel.DefaultStableWeightTimeoutSeconds),
+            0, WeighingViewModel.MaxStableWeightTimeoutSeconds);
 
         App.Current.Dispatcher.Invoke(() =>
         {
@@ -567,6 +622,10 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
             _savedTicketSettings = ticketSettings;
             ApplyTicketPrinterSettings(ticketSettings);
             TicketPrinterMessage = "";
+            StableWeightTimeoutText = stableTimeout.ToString();
+            _savedStableWeightTimeout = stableTimeout;
+            StableWeightTimeoutError = "";
+            StableWeightTimeoutMessage = "";
 
             StatusMessage = "Configuración cargada";
         });
