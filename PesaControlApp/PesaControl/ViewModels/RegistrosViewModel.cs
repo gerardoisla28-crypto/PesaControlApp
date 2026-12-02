@@ -208,12 +208,12 @@ public partial class RegistrosViewModel : ObservableObject
     {
         if (record == null) return;
 
-        bool hasEntryPhoto = !string.IsNullOrEmpty(record.PhotoPath) && File.Exists(record.PhotoPath);
-        bool hasExitPhoto = !string.IsNullOrEmpty(record.PhotoPathExit) && File.Exists(record.PhotoPathExit);
-
-        if (!hasEntryPhoto && !hasExitPhoto)
+        if (!PhotoStorage.HasAny(record.PhotoPath) && !PhotoStorage.HasAny(record.PhotoPathExit))
         {
-            StatusMessage = "No hay fotos para este registro";
+            // Si el pesaje tiene fotos registradas pero no están en la carpeta, se dice dónde se buscaron.
+            StatusMessage = string.IsNullOrEmpty(record.PhotoPath) && string.IsNullOrEmpty(record.PhotoPathExit)
+                ? "No hay fotos para este registro"
+                : $"Las fotos de este registro no se encuentran en {PhotoStorage.Root}";
             return;
         }
 

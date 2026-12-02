@@ -125,12 +125,14 @@ Cada puesto guarda y numera en un **almacén local** y sincroniza con el servido
 
 ## Multi-puesto (nuevo, implica cambios en el código)
 
-Estado actual: las fotos se guardan en `%LocalAppData%\PesaControl\Photos` con ruta absoluta (`WeighingViewModel.cs:562`), por lo que otro puesto no las ve.
+Estado actual: en cada entrada y salida se fotografía con la cámara individual (si está transmitiendo) y con los canales elegidos del DVR (si está conectado). Las fotos se guardan con ruta relativa bajo una carpeta raíz configurable en Configuración › Cámaras (vacía = `%LocalAppData%\PesaControl\Photos`); la variable `PESACONTROL_PHOTOS_PATH` sigue teniendo prioridad. `PhotoPath` y `PhotoPathExit` guardan la lista de fotos de cada etapa separada por `;` (sin cambio de esquema); las rutas absolutas antiguas se siguen leyendo. La carpeta raíz es de cada equipo: no viaja en el respaldo.
 
-- [ ] Cambiar `PhotoPath` y `PhotoPathExit` a rutas **relativas** (p. ej. `2026/10/T-1234-entry.jpg`) con carpeta raíz configurable.
-- [ ] Organizar las fotos por año y mes.
+- [x] Cambiar `PhotoPath` y `PhotoPathExit` a rutas **relativas** (p. ej. `2026/10/T-1234-entry-cam.jpg`) con carpeta raíz configurable.
+- [x] Organizar las fotos por año y mes.
+- [x] Fotografiar también en la **entrada** (antes solo en la salida) y con los canales del DVR, no solo con la cámara individual.
 - [ ] Si la red falla, guardar la foto en local y subirla después.
-- [ ] Quitar el `catch { }` vacío al guardar fotos: hoy un fallo pasa desapercibido.
+- [x] Quitar el `catch { }` vacío al guardar fotos: cada fuente que falla (sin respuesta en 5 s, error del DVR, carpeta sin permisos) se avisa en la barra de estado de Pesaje y se anota en el registro de errores (`%LocalAppData%\PesaControl\Logs`, botón "Ver registro de errores" en Configuración › Cámaras).
+- [ ] Conectar la cámara y el DVR al abrir la app: hoy solo se fotografía si el administrador los conectó en Configuración › Cámaras durante la sesión.
 - [ ] Separar la **configuración por puesto** (báscula, puerto serie, cámaras, impresora) de la configuración compartida.
 - [x] Numeración de tickets sin duplicados entre puestos: resuelta con la serie por puesto (ver la sección local-first). *Antes, interino: contador atómico por mes (`TicketCounters`, `INSERT ... ON CONFLICT`); probado con 4 puestos simulados y 100 peticiones simultáneas. Si se pierde un número (p. ej. falla el guardado después de pedirlo) queda un hueco en la secuencia.*
 - [ ] Control de concurrencia: dos puestos editando o cerrando el mismo ticket.

@@ -20,7 +20,7 @@ public partial class WeighingViewModel : ObservableObject
     private readonly ScaleManager _scaleManager;
     private readonly IWeighingDataService _dataService;
     private readonly DatabaseService? _dbService;
-    private ICameraService? _cameraService;
+    private PhotoCaptureService? _photoCapture;
 
     private WeighingRecord? _currentRecord;
 
@@ -438,6 +438,8 @@ public partial class WeighingViewModel : ObservableObject
 
         await LoadActiveWeighingsAsync();
         WeakReferenceMessenger.Default.Send(new WeighingDataChangedMessage());
+
+        _ = CaptureAndSavePhotosAsync(_currentRecord, PhotoStage.Entry);
     }
 
     // ── Weigh-out ──────────────────────────────────────────
@@ -500,7 +502,7 @@ public partial class WeighingViewModel : ObservableObject
             await LoadActiveWeighingsAsync();
             WeakReferenceMessenger.Default.Send(new WeighingDataChangedMessage());
 
-            _ = CaptureAndSavePhotoWithTimeoutAsync(record, "exit");
+            _ = CaptureAndSavePhotosAsync(record, PhotoStage.Exit);
         }
         catch (Exception ex)
         {
@@ -550,41 +552,50 @@ public partial class WeighingViewModel : ObservableObject
         StatusMessage = "Listo";
     }
 
-    public void SetCameraService(ICameraService cameraService)
+    public void SetPhotoSources(ICameraService? cameraService, IDvrService? dvrService)
     {
-        _cameraService = cameraService;
+        _photoCapture = new PhotoCaptureService(cameraService, dvrService);
     }
 
-    private async Task CaptureAndSavePhotoWithTimeoutAsync(WeighingRecord record, string suffix)
+    // Se ejecuta en segundo plano para no demorar al operador. Lo que falle se informa en la barra de estado
+    // y en el registro de errores (Configuración > Cámaras > Ver registro de errores); nunca se calla.
+    private async Task CaptureAndSavePhotosAsync(WeighingRecord record, PhotoStage stage)
     {
+        var stageName = stage == PhotoStage.Exit ? "salida" : "entrada";
         try
         {
-            if (_cameraService == null || !_cameraService.IsPreviewRunning) return;
+            if (_photoCapture == null) return;
 
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-            var captureTask = Task.Run(() => _cameraService.CaptureStillAsync(), cts.Token);
+            var when = stage == PhotoStage.Exit ? record.WeighOutTime ?? DateTime.Now : record.WeighInTime;
+            var result = await _photoCapture.CaptureAsync(record.TicketNumber, when, stage);
+            if (result.SourceCount == 0) return;   // sin cámara ni DVR conectados: no hay nada que fotografiar
 
-            var jpeg = await captureTask;
-            if (jpeg == null || jpeg.Length == 0) return;
+            if (result.SavedPaths.Count > 0)
+            {
+                var photos = PhotoList.Join(result.SavedPaths);
+                await _dataService.SetPhotosAsync(record.Id, stage == PhotoStage.Exit, photos);
+                if (stage == PhotoStage.Exit) record.PhotoPathExit = photos;
+                else record.PhotoPath = photos;
+                WeakReferenceMessenger.Default.Send(new WeighingDataChangedMessage());
+            }
 
-            var dir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "PesaControl", "Photos");
-            Directory.CreateDirectory(dir);
+            if (result.Errors.Count == 0) return;
 
-            var fileName = $"{record.TicketNumber}-{suffix}.jpg";
-            var filePath = Path.Combine(dir, fileName);
-            await File.WriteAllBytesAsync(filePath, jpeg);
+            foreach (var error in result.Errors)
+                AppLog.Error("Fotos", $"Ticket {record.TicketNumber}, {stageName}: {error}");
 
-            if (suffix == "exit")
-                record.PhotoPathExit = filePath;
-            else
-                record.PhotoPath = filePath;
-
-            await _dataService.UpdateAsync(record);
+            var saved = result.SavedPaths.Count;
+            var summary = saved == 0
+                ? $"Ticket {record.TicketNumber}: no se guardó ninguna foto de {stageName}. {result.Errors[0]}"
+                : $"Ticket {record.TicketNumber}: se guardaron {saved} de {result.SourceCount} fotos de {stageName}. {result.Errors[0]}";
+            if (result.Errors.Count > 1) summary += $" (y {result.Errors.Count - 1} más en el registro de errores)";
+            RunOnUi(() => StatusMessage = summary);
         }
-        catch (OperationCanceledException) { }
-        catch { }
+        catch (Exception ex)
+        {
+            AppLog.Error("Fotos", $"Ticket {record.TicketNumber}, {stageName}: no se pudieron asociar las fotos al pesaje", ex);
+            RunOnUi(() => StatusMessage = $"Ticket {record.TicketNumber}: error al guardar las fotos de {stageName}: {ex.Message}");
+        }
     }
 
     [RelayCommand]

@@ -225,6 +225,34 @@ public class DatabaseService
         await context.SaveChangesAsync();
     }
 
+    // ── Preferencias de texto de este puesto ─────────────────
+
+    public async Task<string?> GetSettingAsync(string key)
+    {
+        await using var context = CreateContext();
+        return await context.SystemConfigs
+            .Where(c => c.Key == key)
+            .Select(c => c.Value)
+            .FirstOrDefaultAsync();
+    }
+
+    /// <summary>Guarda el valor; con null o vacío borra la preferencia.</summary>
+    public async Task SetSettingAsync(string key, string? value)
+    {
+        if (value is { Length: > MaxConfigValueLength })
+            throw new ArgumentException($"El valor es demasiado largo ({value.Length} de {MaxConfigValueLength} caracteres).");
+
+        await using var context = CreateContext();
+        var row = await context.SystemConfigs.FirstOrDefaultAsync(c => c.Key == key);
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            if (row is not null) context.SystemConfigs.Remove(row);
+        }
+        else if (row is null) context.SystemConfigs.Add(new SystemConfig { Key = key, Value = value });
+        else row.Value = value;
+        await context.SaveChangesAsync();
+    }
+
     public async Task<bool> HasAdminAsync()
     {
         await using var context = CreateContext();

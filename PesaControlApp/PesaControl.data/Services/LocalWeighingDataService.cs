@@ -61,10 +61,24 @@ public class LocalWeighingDataService : IWeighingDataService
         return $"{prefix}{next:D4}";
     }
 
+    // Las fotos no se tocan aquí: se guardan aparte (SetPhotosAsync) y en segundo plano. Si se escribieran,
+    // una copia del registro leída antes de terminar la foto de entrada la borraría al cerrar la salida.
     public async Task UpdateAsync(WeighingRecord record)
     {
         using var ctx = _db.CreateContext();
-        ctx.WeighingRecords.Update(record);
+        var entry = ctx.WeighingRecords.Update(record);
+        entry.Property(w => w.PhotoPath).IsModified = false;
+        entry.Property(w => w.PhotoPathExit).IsModified = false;
+        await ctx.SaveChangesAsync();
+    }
+
+    public async Task SetPhotosAsync(int recordId, bool exit, string? photos)
+    {
+        using var ctx = _db.CreateContext();
+        var record = await ctx.WeighingRecords.FirstOrDefaultAsync(w => w.Id == recordId)
+            ?? throw new InvalidOperationException($"No se encontró el pesaje {recordId} para asociarle las fotos.");
+        if (exit) record.PhotoPathExit = photos;
+        else record.PhotoPath = photos;
         await ctx.SaveChangesAsync();
     }
 
