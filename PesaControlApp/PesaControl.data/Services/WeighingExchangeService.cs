@@ -82,9 +82,8 @@ public partial class WeighingExchangeService
                 var added = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var record in records)
                 {
-                    foreach (var path in new[] { record.PhotoPath, record.PhotoPathExit })
+                    foreach (var path in PhotoStorage.ExistingFiles(record.PhotoPath).Concat(PhotoStorage.ExistingFiles(record.PhotoPathExit)))
                     {
-                        if (string.IsNullOrEmpty(path) || !File.Exists(path)) continue;
                         var fileName = Path.GetFileName(path);
                         if (!added.Add(fileName)) continue;
                         archive.CreateEntryFromFile(path, $"photos/{fileName}", CompressionLevel.NoCompression);
@@ -119,13 +118,15 @@ public partial class WeighingExchangeService
         GrossWeight = r.GrossWeight,
         WeightDecimals = r.WeightDecimals,
         EntryScaleName = r.EntryScaleName,
-        PhotoFile = PhotoName(r.PhotoPath),
+        PhotoFile = PhotoNames(r.PhotoPath)?.First(),
+        PhotoFiles = PhotoNames(r.PhotoPath),
         WeighOutTime = r.WeighOutTime,
         TareWeight = r.TareWeight,
         NetWeight = r.NetWeight,
         ExitScaleName = r.ExitScaleName,
         IsExitWeightManual = r.IsExitWeightManual,
-        PhotoFileExit = PhotoName(r.PhotoPathExit),
+        PhotoFileExit = PhotoNames(r.PhotoPathExit)?.First(),
+        PhotoFilesExit = PhotoNames(r.PhotoPathExit),
         LicensePlate = r.LicensePlate,
         PlateCountry = r.PlateCountry,
         OperatorName = r.OperatorName,
@@ -136,8 +137,12 @@ public partial class WeighingExchangeService
         CompanyName = r.Company?.Name
     };
 
-    private static string? PhotoName(string? path)
-        => !string.IsNullOrEmpty(path) && File.Exists(path) ? Path.GetFileName(path) : null;
+    // Nombres de las fotos de una etapa que existen en disco; null si no hay ninguna.
+    private static List<string>? PhotoNames(string? stored)
+    {
+        var names = PhotoStorage.ExistingFiles(stored).Select(Path.GetFileName).OfType<string>().ToList();
+        return names.Count == 0 ? null : names;
+    }
 
     private static async Task WriteEntryAsync(ZipArchive archive, string name, byte[] content)
     {
