@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Text;
 using PesaControl.Core.Models;
 
@@ -33,7 +33,7 @@ public class EscPosPrinter : ITicketPrinter
 
     public async Task<bool> TestAsync()
     {
-        var test = Encoding.ASCII.GetBytes("\x1B\x40\x1B\x61\x01TEST PRINT\x0A\x1D\x56\x00");
+        var test = TicketEncoding.GetBytes("\x1B\x40\x1B\x74\x02\x1B\x61\x01PESACONTROL - Prueba de impresión\n\x1B\x64\x04\x1D\x56\x01");
         return await Task.Run(() => SendRawData(test));
     }
 
@@ -55,7 +55,10 @@ public class EscPosPrinter : ITicketPrinter
                 return false;
 
             if (!StartPagePrinter(hPrinter))
+            {
+                EndDocPrinter(hPrinter);
                 return false;
+            }
 
             var pBytes = Marshal.AllocHGlobal(data.Length);
             try
@@ -78,41 +81,60 @@ public class EscPosPrinter : ITicketPrinter
         }
     }
 
-    private static byte[] BuildTicketData(WeighingRecord record, TicketTemplate? template)
+    // Las térmicas ESC/POS no entienden Unicode: el texto se envía en la página de códigos PC850
+    // (ESC t 2), que incluye ñ, tildes y ° y es la que traen por defecto casi todas las Epson y compatibles.
+    private static readonly Encoding TicketEncoding = CreateTicketEncoding();
+
+    private static Encoding CreateTicketEncoding()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        return Encoding.GetEncoding(850, EncoderFallback.ReplacementFallback, DecoderFallback.ReplacementFallback);
+    }
+
+    internal static byte[] BuildTicketData(WeighingRecord record, TicketTemplate? template)
     {
         var sb = new StringBuilder();
 
-        sb.Append("\x1B\x40");
+        sb.Append("\x1B\x40");        // inicializar
+        sb.Append("\x1B\x74\x02");    // página de códigos PC850
 
         sb.Append("\x1B\x61\x01");
-        sb.AppendLine(template?.Header ?? "PESACONTROL PRO");
+        sb.Append("\x1B\x45\x01");
+        sb.AppendLine(template?.Header is { Length: > 0 } header ? header : "PESACONTROL PRO");
+        sb.Append("\x1B\x45\x00");
         sb.AppendLine(new string('=', 32));
 
         sb.Append("\x1B\x61\x00");
-        sb.AppendLine($"Ticket:  {record.TicketNumber}");
-        sb.AppendLine($"Fecha:   {record.WeighInTime:dd/MM/yyyy HH:mm}");
-        sb.AppendLine($"Patente: {record.LicensePlate}");
-        sb.AppendLine($"Pa\u00eds:    {record.PlateCountry}");
+        sb.AppendLine($"Ticket:    {record.TicketNumber}");
+        sb.AppendLine($"Entrada:   {record.WeighInTime:dd/MM/yyyy HH:mm}");
+        if (record.WeighOutTime is { } salida)
+            sb.AppendLine($"Salida:    {salida:dd/MM/yyyy HH:mm}");
+        sb.AppendLine($"Patente:   {record.LicensePlate}");
+        sb.AppendLine($"País:      {record.PlateCountry}");
         sb.AppendLine($"Operador:  {record.OperatorName}");
         sb.AppendLine($"Conductor: {record.DriverName}");
-        sb.AppendLine($"Producto: {record.Product?.Name ?? "-"}");
-        sb.AppendLine($"Empresa: {record.Company?.Name ?? "-"}");
+        sb.AppendLine($"Producto:  {record.Product?.Name ?? "-"}");
+        sb.AppendLine($"Empresa:   {record.Company?.Name ?? "-"}");
         sb.AppendLine(new string('-', 32));
 
         sb.Append("\x1B\x61\x01");
         sb.AppendLine("PESOS");
         sb.Append("\x1B\x61\x00");
-            sb.AppendLine($"Peso entrada: {record.GrossWeightText,10} kg");
-            sb.AppendLine($"Peso salida:  {record.TareWeightText,10} kg");
-            sb.AppendLine($"Total:        {record.NetWeightText,10} kg");
+        sb.AppendLine($"Peso entrada: {record.GrossWeightText,10} kg");
+        sb.AppendLine($"Peso salida:  {record.TareWeightText,10} kg");
+        sb.Append("\x1B\x45\x01");
+        sb.AppendLine($"Total:        {record.NetWeightText,10} kg");
+        sb.Append("\x1B\x45\x00");
         sb.AppendLine(new string('=', 32));
 
         sb.Append("\x1B\x61\x01");
-        sb.AppendLine(template?.Footer ?? "Gracias por su preferencia");
+        sb.AppendLine(template?.Footer is { Length: > 0 } footer ? footer : "Gracias por su preferencia");
 
-        sb.Append("\x1D\x56\x00");
+        // Avanza el papel antes del corte: sin esto la cuchilla corta encima del pie del ticket.
+        sb.Append("\x1B\x64\x04");
+        sb.Append("\x1D\x56\x01");
 
-        return Encoding.ASCII.GetBytes(sb.ToString());
+        return TicketEncoding.GetBytes(sb.ToString().Replace("\r\n", "\n"));
     }
 
     [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
