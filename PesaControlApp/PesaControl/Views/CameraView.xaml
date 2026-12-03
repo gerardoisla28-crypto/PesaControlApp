@@ -106,15 +106,19 @@
                            Stretch="Uniform"
                            VerticalAlignment="Center"
                            HorizontalAlignment="Center" />
+                    <!-- "En vivo" solo con la vista previa activa; "Sin señal" solo sin ella -->
                     <Border Background="#1A000000" CornerRadius="4"
                             Padding="15,8" VerticalAlignment="Bottom"
-                            HorizontalAlignment="Left" Margin="10">
+                            HorizontalAlignment="Left" Margin="10"
+                            Visibility="{Binding IsPreviewRunning, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="● EN VIVO"
                                    Foreground="{StaticResource AccentRedBrush}"
                                    FontSize="12" FontWeight="Bold" />
                     </Border>
                     <TextBlock Text="Sin señal"
-                               Style="{StaticResource EmptyStateText}" />
+                               Style="{StaticResource EmptyStateText}"
+                               IsHitTestVisible="False"
+                               Visibility="{Binding IsPreviewRunning, Converter={StaticResource InverseBoolToVis}}" />
                 </Grid>
             </Border>
         </Grid>
