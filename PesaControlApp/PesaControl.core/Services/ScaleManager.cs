@@ -10,6 +10,20 @@ public class ScaleInstance
 
     public decimal CurrentWeight => Service.CurrentWeight;
     public bool IsStable => Service.IsStable;
+
+    /// <summary>
+    /// Peso estable y reciente: la báscula está conectada, informa estabilidad y la última lectura no es antigua
+    /// (si la báscula deja de enviar datos, el último estado «estable» no sirve para registrar un pesaje).
+    /// </summary>
+    public bool HasFreshStableWeight
+    {
+        get
+        {
+            if (!IsConnected || !IsStable) return false;
+            var maxAge = TimeSpan.FromMilliseconds(Math.Max(2000, Config.ReadIntervalMs * 3));
+            return DateTime.UtcNow - Service.LastUpdateUtc <= maxAge;
+        }
+    }
     public bool IsConnected => Service.IsConnected;
     public string Name => Config.Name;
     // Decimales con que se muestran los pesos de esta báscula (fijos o detectados).

@@ -5,7 +5,10 @@ namespace PesaControl.Core.Services;
 public interface IWeighingDataService
 {
     Task<WeighingRecord> CreateAsync(WeighingRecord record);
+    /// <summary>Guarda los datos del pesaje, salvo las fotos (ver <see cref="SetPhotosAsync"/>).</summary>
     Task UpdateAsync(WeighingRecord record);
+    /// <summary>Guarda solo la lista de fotos de entrada o de salida de un pesaje.</summary>
+    Task SetPhotosAsync(int recordId, bool exit, string? photos);
     Task<WeighingRecord?> GetByIdAsync(int id);
     Task<WeighingRecord?> GetByTicketNumberAsync(string ticketNumber);
     Task<WeighingRecord?> GetActiveByPlateAsync(string plate);

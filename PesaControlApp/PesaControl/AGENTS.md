@@ -10,6 +10,7 @@ PesaControl.core/         → PesaControl.Core (class lib, net10.0): modelos, pr
 PesaControl.data/         → PesaControl.Data (class lib, net10.0): EF Core: SQLite (almacén local del puesto) y PostgreSQL (servidor central), repositorios, exportación
 PesaControl.Provisioner/  → consola para crear el SuperAdmin inicial (referencia Data)
 SerialTest/               → consola de prueba del puerto serie
+PesaControl.Tests/        → pruebas xUnit (net10.0) de Core y Data: flujo de barrera/semáforo, Modbus con un módulo TCP simulado, almacén SQLite
 arduino/arduino_access_control/ → sketch .ino (barrera con servo + semáforo con 2 relés, ASCII a 9600 baud)
 ```
 
@@ -21,7 +22,7 @@ Cadena de dependencias: `UI → Core, Data → Core`; `Provisioner → Data`.
 - Entity Framework Core: SQLite como almacén local de cada puesto y PostgreSQL (Npgsql) como servidor central (`DatabaseService`, `AppDbContext`, `LocalDbContext`, `CentralDbContext`)
 - System.IO.Ports (serial RS232/RS485/USB), NModbus (Modbus RTU/TCP)
 - LiveCharts2 (gráficos), QuestPDF (PDF), ClosedXML (Excel)
-- Cámaras: LibVLCSharp / OpenCvSharp (RTSP/USB) y DVR Dahua (`DahuaDvrService`, `DahuaHttpClient`)
+- Cámaras: LibVLCSharp / OpenCvSharp (RTSP/USB) y DVR Dahua (`DahuaDvrService`, `DahuaHttpClient`). Las cámaras USB/IP/RTSP (`CameraConfig`) se dan de alta en Configuración › Cámaras (⚙ Config en Cámara Individual); la tarjeta de cámara de Pesaje solo aparece si hay al menos una activa.
 - Argon2id (Konscious) para hash de contraseñas (`Core/Security`)
 
 El archivo de solución es `.slnx` (formato XML de VS2022+, no el `.sln` clásico). Debe compilarse desde `PesaControl/` o usando la ruta al `.slnx`.
@@ -31,9 +32,11 @@ El archivo de solución es `.slnx` (formato XML de VS2022+, no el `.sln` clásic
 - **Intercambio entre puestos**: `WeighingExchangeService` exporta los pesajes elegidos a un zip con `exchange.json`, `manifest.json` (suma de verificación) y fotos, e importa fusionando sin borrar (empareja empresas por RUT y luego por nombre; ante datos distintos conserva el local e informa el conflicto). Pantalla: Registros (casillas, filtros de siempre incluidas las fechas, exportar seleccionados e importar; solo SuperAdmin, Admin y Operator).
 - **Tickets numerados por puesto**: `LocalWeighingDataService.CreateAsync` asigna `CÓDIGO-AAAA-MM-NNNN` en la misma transacción que guarda el pesaje; el código de puesto (`station_code`, 1 a 4 caracteres) se pide al primer arranque y no viaja en los respaldos.
 - **Estado de sincronización**: cada `WeighingRecord` tiene `ModifiedAt`, `SyncStatus` (`Pending`/`Synced`) y `SyncedAt`. `LocalDbContext.SaveChanges` los fija en cada guardado; para marcar `Synced` usar `ExecuteUpdate` (no pasa por `SaveChanges`), con la condición `ModifiedAt == valor subido`.
-- **Pesaje**: `ScaleManager`, `WeighingService` y protocolos `IWeighingProtocol` (Sensocar A12, Sensoc, Modbus RTU/TCP, serial, autodetección).
-- **Acceso**: `IBarrierService` / `ITrafficLightService` con implementaciones Modbus y Arduino (`ArduinoAccessService` en UI).
-- **Tickets**: `ITicketPrinter` con `EscPosPrinter` y `WindowsPrinter`.
+- **Pesaje**: `ScaleManager`, `WeighingService` y protocolos `IWeighingProtocol` (Sensocar A12, Sensoc, Modbus RTU/TCP, serial, autodetección). Marcar entrada y salida solo registra peso estable y reciente (`ScaleInstance.HasFreshStableWeight`); si no lo está, `WeighingViewModel` espera hasta `stable_weight_timeout_s` segundos (SystemConfigs, por defecto 10, se edita en Configuración → Puesto) y si no se estabiliza no guarda nada y avisa en naranja.
+- **Acceso**: `IBarrierService` / `ITrafficLightService`. Cada equipo (Configuración › Control) guarda una fila de barrera y una de semáforo con el mismo nombre y comparte una sola conexión: `ArduinoAccessService` (UI, serie) o `ModbusAccessService` (Core, RTU/TCP sobre `ModbusClient`; barrera por bobina mantenida o pulso, semáforo por bobinas o registro). Ambos implementan `IAccessDeviceHealth` (pulso de vida).
+- **Módulos adicionales**: cámara, barrera y semáforo se marcan como instalados o no por puesto (`InstalledModules`, claves `module_camera`, `module_barrier`, `module_traffic_light` en `SystemConfigs`). Se preguntan en el primer arranque (`ModulesWindow`) y se cambian en Configuración › Puesto; `ModulesViewModel` es único y lo comparten Pesaje, Configuración, Control y la automatización. Lo apagado se oculta sin dejar huecos: pestañas Cámaras/Control, tarjetas de `WeighingSidebarView` y la columna derecha entera (se colapsa sola si no tiene tarjetas visibles). Sin elección guardada se asume todo instalado.
+- **Automatización del pesaje**: `AccessFlowController` (Core, sin temporizadores propios, probado en `PesaControl.Tests`) decide semáforo y barrera: libre → color de reposo, vehículo sobre la báscula → rojo, pesada guardada → verde y barrera abierta, barrera cerrada solo con la báscula vacía el tiempo configurado; si falla la báscula o el equipo → rojo y la barrera no se mueve sola. `AccessAutomationViewModel` (UI) lo alimenta cada 500 ms y desde `WeighingViewModel` tras guardar. La configuración es del puesto (`SystemConfigs`, clave `access_automation`, JSON) y viene apagada.
+- **Tickets**: `ITicketPrinter` con `EscPosPrinter` (texto crudo en PC850) y `WindowsPrinter`. `TicketPrintService` (UI) elige la impresora guardada en `SystemConfig` (`ticket_printer_name`, `ticket_printer_mode` = `escpos`/`windows`; pestaña Configuración > Tickets) y, si no hay impresora o falla, abre el cuadro de impresión de Windows. Nunca se imprime automáticamente: solo desde Registros (botón Imprimir ticket o el detalle del registro).
 - **Datos**: migraciones EF por proveedor en `Migrations/Sqlite` y `Migrations/Postgres` (`InitialCreate`), exportación/importación (`ExportImportService`), Excel y PDF.
 - **Usuarios**: roles en `UserRoles` (SuperAdmin, Admin, Operator, Viewer); `AuthService` en UI.
 
@@ -43,9 +46,12 @@ El archivo de solución es `.slnx` (formato XML de VS2022+, no el `.sln` clásic
 dotnet build ./PesaControl/PesaControl.slnx
 dotnet run --project ./PesaControl/PesaControl.UI.csproj
 dotnet run --project ./PesaControl.Provisioner   # crear SuperAdmin (pide ruta de la base local, usuario y contraseña)
+dotnet test ./PesaControl.Tests                  # pruebas automáticas (no necesitan Windows ni hardware)
 ```
 
-No hay proyectos de pruebas automatizadas.
+En Linux, la interfaz WPF compila con `-p:EnableWindowsTargeting=true` (no se puede ejecutar).
+
+Sketch Arduino nuevo: `CAPS` responde `WDT=1`; `PING`/`PONG` y `WDT n` arman un vigilante que pone el semáforo en rojo si la app deja de comunicarse. La app sigue funcionando con el sketch antiguo (sin vigilante).
 
 ## Gotchas
 

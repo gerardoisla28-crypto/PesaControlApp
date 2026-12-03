@@ -4,6 +4,23 @@ Objetivo: dejar PesaControl terminado y estable para empezar a venderlo, tomando
 
 > Basado en la estructura de archivos y búsquedas puntuales (`EnsureCreated`, cadena de conexión SQLite, `catch` genéricos). No es una auditoría completa: validar cada punto antes de ejecutarlo.
 
+## Avance (2026-11-27): barrera y semáforo en el flujo de pesaje
+
+### Hecho
+- [x] **Automatización** (Configuración › Control › Automatización, apagada por defecto, por puesto): báscula libre → verde (o rojo, configurable); vehículo encima (desde el peso mínimo, 500 kg por defecto) → rojo; pesada de entrada o salida guardada → verde y barrera abierta (configurable por etapa); la barrera se cierra sola solo cuando la báscula lleva vacía la espera configurada (5 s).
+- [x] **Fallo seguro**: si la báscula se desconecta o el equipo deja de responder, el semáforo pasa a rojo y la barrera no se abre ni se cierra sola; el pesaje se guarda igual y se avisa en Pesaje. Al cerrar la app: rojo, y barrera cerrada solo si la báscula está vacía. Una orden de semáforo que no llega se reintenta.
+- [x] **Vigilante en el Arduino**: con el sketch nuevo, si la app deja de enviar el pulso de vida (8 s) el propio Arduino pone el semáforo en rojo. Lectura de órdenes por línea completa (antes una orden podía partirse).
+- [x] **Modbus RTU y TCP desde la pantalla Control**: unidad, bobina de barrera (mantenida o pulso con bobina de cerrar), semáforo por bobinas (rojo/verde, nunca los dos a la vez) o por registro. Se reemplazaron `ModbusBarrierService`/`ModbusTrafficLightService`, que no leían la respuesta de las escrituras, por `ModbusAccessService` (una conexión compartida, cada orden espera respuesta). Migración `AddAccessDeviceOptions` en SQLite y PostgreSQL.
+- [x] Conexión automática del equipo al abrir la app (solo con la automatización encendida) y semáforo del mismo equipo que la barrera (antes se tomaba el primero de la lista).
+- [x] **Módulos opcionales** (cámara, barrera, semáforo): se eligen en el primer arranque y en Configuración › Puesto. Lo no instalado desaparece de Pesaje (incluida la columna derecha completa si queda vacía), de las pestañas de Configuración y de la pantalla Control; al activarlo vuelve a aparecer sin reiniciar. Una barrera o semáforo instalado pero desconectado ahora se muestra con el aviso "Equipo desconectado" en vez de ocultarse.
+- [x] **Primer proyecto de pruebas** (`PesaControl.Tests`, 27 pruebas): flujo completo, fallas, Modbus contra un módulo TCP simulado y guardado en SQLite.
+
+### Pendiente de este tramo
+- [ ] Reflashear el Arduino con el sketch nuevo y probar en la estación: ciclo entrada/salida, cable desconectado y app cerrada a la fuerza (el semáforo debe quedar en rojo a los 8 s). El sketch no se compiló en esta tanda.
+- [ ] Probar con un módulo Modbus real (p. ej. relés RTU/TCP) y ajustar direcciones por marca.
+- [ ] Probar la interfaz a mano en Windows: en esta tanda solo se compiló.
+- [ ] El Arduino se reinicia al abrir el puerto y su `setup()` baja la barrera: si se conecta con un camión debajo, la barrera baja. Evaluar no reiniciar (DTR) o no mover el servo en `setup()`.
+
 ## Avance reciente (2026-11-11, rama `feature/file-exchange`)
 
 ### Hecho
@@ -108,12 +125,14 @@ Cada puesto guarda y numera en un **almacén local** y sincroniza con el servido
 
 ## Multi-puesto (nuevo, implica cambios en el código)
 
-Estado actual: las fotos se guardan en `%LocalAppData%\PesaControl\Photos` con ruta absoluta (`WeighingViewModel.cs:562`), por lo que otro puesto no las ve.
+Estado actual: en cada entrada y salida se fotografía con la cámara individual (si está transmitiendo) y con los canales elegidos del DVR (si está conectado). Las fotos se guardan con ruta relativa bajo una carpeta raíz configurable en Configuración › Cámaras (vacía = `%LocalAppData%\PesaControl\Photos`); la variable `PESACONTROL_PHOTOS_PATH` sigue teniendo prioridad. `PhotoPath` y `PhotoPathExit` guardan la lista de fotos de cada etapa separada por `;` (sin cambio de esquema); las rutas absolutas antiguas se siguen leyendo. La carpeta raíz es de cada equipo: no viaja en el respaldo.
 
-- [ ] Cambiar `PhotoPath` y `PhotoPathExit` a rutas **relativas** (p. ej. `2026/10/T-1234-entry.jpg`) con carpeta raíz configurable.
-- [ ] Organizar las fotos por año y mes.
+- [x] Cambiar `PhotoPath` y `PhotoPathExit` a rutas **relativas** (p. ej. `2026/10/T-1234-entry-cam.jpg`) con carpeta raíz configurable.
+- [x] Organizar las fotos por año y mes.
+- [x] Fotografiar también en la **entrada** (antes solo en la salida) y con los canales del DVR, no solo con la cámara individual.
 - [ ] Si la red falla, guardar la foto en local y subirla después.
-- [ ] Quitar el `catch { }` vacío al guardar fotos: hoy un fallo pasa desapercibido.
+- [x] Quitar el `catch { }` vacío al guardar fotos: cada fuente que falla (sin respuesta en 5 s, error del DVR, carpeta sin permisos) se avisa en la barra de estado de Pesaje y se anota en el registro de errores (`%LocalAppData%\PesaControl\Logs`, botón "Ver registro de errores" en Configuración › Cámaras).
+- [ ] Conectar la cámara y el DVR al abrir la app: hoy solo se fotografía si el administrador los conectó en Configuración › Cámaras durante la sesión.
 - [ ] Separar la **configuración por puesto** (báscula, puerto serie, cámaras, impresora) de la configuración compartida.
 - [x] Numeración de tickets sin duplicados entre puestos: resuelta con la serie por puesto (ver la sección local-first). *Antes, interino: contador atómico por mes (`TicketCounters`, `INSERT ... ON CONFLICT`); probado con 4 puestos simulados y 100 peticiones simultáneas. Si se pierde un número (p. ej. falla el guardado después de pedirlo) queda un hueco en la secuencia.*
 - [ ] Control de concurrencia: dos puestos editando o cerrando el mismo ticket.
@@ -172,7 +191,7 @@ Hacer respaldo de la base de datos y trabajar en una rama de git antes de cada u
 ## B. Cambios seguros
 
 ### Imprescindibles para vender
-- [ ] **Pruebas automáticas** (hoy hay cero). Prioridad: `WeighingService`, protocolos de báscula (con tramas grabadas), `Argon2idPasswordHasher`, repositorios contra un PostgreSQL de prueba (no SQLite en memoria: se comporta distinto con fechas y concurrencia), `ExportImportService`. Incluir pruebas de integración de los flujos básicos (crear usuario, iniciar sesión, abrir el panel). Usar los fakes de Weight-Trak como modelo.
+- [ ] **Pruebas automáticas** (ya existe `PesaControl.Tests`, con el flujo de acceso; faltan el resto). Prioridad: `WeighingService`, protocolos de báscula (con tramas grabadas), `Argon2idPasswordHasher`, repositorios contra un PostgreSQL de prueba (no SQLite en memoria: se comporta distinto con fechas y concurrencia), `ExportImportService`. Incluir pruebas de integración de los flujos básicos (crear usuario, iniciar sesión, abrir el panel). Usar los fakes de Weight-Trak como modelo.
 - [ ] **Auditoría**: registrar quién hizo qué (login, anulación o edición de pesajes, cambios de configuración y de usuarios).
 - [ ] **Protección del último SuperAdmin**: no permitir eliminarlo ni degradarlo (`GuardaUltimoSuperAdmin` en Weight-Trak).
 - [ ] **Pantalla de primer arranque** dentro de la app, que reemplace al proyecto `Provisioner`. *Avance: ya crea el Admin dentro de la app; falta el SuperAdmin y los modos servidor/puesto.*

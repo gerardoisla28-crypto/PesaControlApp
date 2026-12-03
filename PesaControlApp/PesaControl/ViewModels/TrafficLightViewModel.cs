@@ -34,8 +34,18 @@ public partial class TrafficLightViewModel : ObservableObject, IUnsavedChanges
         _ = LoadTrafficLightsAsync();
     }
 
+    /// <summary>
+    /// Servicio compartido del equipo (barrera y semáforo en la misma conexión). Llamar con el equipo anterior
+    /// ya desconectado: se suelta la referencia para no volver a usar un servicio descartado.
+    /// </summary>
     public void SetExternalService(ITrafficLightService? service)
     {
+        if (_trafficLightService != null && !ReferenceEquals(_trafficLightService, service))
+        {
+            _trafficLightService.ConnectionStatusChanged -= OnConnectionStatusChanged;
+            _trafficLightService.ErrorOccurred -= OnServiceError;
+            _trafficLightService = null;
+        }
         _externalService = service;
     }
 
@@ -155,9 +165,10 @@ public partial class TrafficLightViewModel : ObservableObject, IUnsavedChanges
             await DisconnectAsync();
 
             _trafficLightService = _externalService ?? CreateService(SelectedTrafficLight);
+            _trafficLightService.ConnectionStatusChanged -= OnConnectionStatusChanged;
             _trafficLightService.ConnectionStatusChanged += OnConnectionStatusChanged;
-            _trafficLightService.ErrorOccurred += (_, err) =>
-                App.Current.Dispatcher.Invoke(() => StatusMessage = $"Error: {err}");
+            _trafficLightService.ErrorOccurred -= OnServiceError;
+            _trafficLightService.ErrorOccurred += OnServiceError;
 
             await _trafficLightService.ConnectAsync(SelectedTrafficLight);
             HasTrafficLight = (_trafficLightService as IAccessDeviceInfo)?.HasTrafficLight ?? true;
@@ -190,34 +201,43 @@ public partial class TrafficLightViewModel : ObservableObject, IUnsavedChanges
     }
 
     /// <summary>
-    /// Sets traffic light color safely (no-op if not connected).
-    /// Silently ignores errors — for automatic follow mode.
+    /// Cambia el color sin lanzar (no hace nada si no está conectado). Devuelve false si la orden no llegó,
+    /// para que la automatización lo reintente o pase a estado seguro.
     /// </summary>
-    public async Task SetColorSafeAsync(TrafficLightColor color)
+    public async Task<bool> SetColorSafeAsync(TrafficLightColor color)
     {
         if (_trafficLightService == null || !IsConnected)
-            return;
+            return false;
 
         try
         {
             await _trafficLightService.SetColorAsync(color);
             CurrentColor = color;
+            return true;
         }
-        catch
+        catch (Exception ex)
         {
-            // Silently ignore — hardware may be unavailable
+            StatusMessage = $"Error: {ex.Message}";
+            return false;
         }
     }
 
+    /// <summary>Conecta el semáforo elegido (el del mismo equipo que la barrera) o, si no hay, el primero activo.</summary>
     public async Task ConnectFirstOrDefaultAsync()
     {
-        var configs = await _trafficLightRepo.FindAsync(t => t.IsActive);
-        var first = configs.FirstOrDefault();
-        if (first is null) return;
+        if (SelectedTrafficLight is null)
+        {
+            var configs = await _trafficLightRepo.FindAsync(t => t.IsActive);
+            var first = configs.FirstOrDefault();
+            if (first is null) return;
+            SelectedTrafficLight = first;
+        }
 
-        SelectedTrafficLight = first;
         await ConnectAsync();
     }
+
+    private void OnServiceError(object? sender, string err) =>
+        App.Current?.Dispatcher.BeginInvoke(() => StatusMessage = $"Error: {err}");
 
     private void OnConnectionStatusChanged(object? sender, bool connected)
     {
@@ -232,7 +252,7 @@ public partial class TrafficLightViewModel : ObservableObject, IUnsavedChanges
     {
         return config.ConnectionType switch
         {
-            DeviceConnectionType.ModbusRTU or DeviceConnectionType.ModbusTCP => new ModbusTrafficLightService(),
+            DeviceConnectionType.ModbusRTU or DeviceConnectionType.ModbusTCP => new ModbusAccessService(),
             _ => new TrafficLightService()
         };
     }

@@ -113,6 +113,97 @@ public class DatabaseService
         await context.SaveChangesAsync();
     }
 
+    // ── Módulos adicionales instalados en este puesto ─────────
+
+    public const string ModuleCameraKey = "module_camera";
+    public const string ModuleBarrierKey = "module_barrier";
+    public const string ModuleTrafficLightKey = "module_traffic_light";
+    // Clave anterior (sin pantalla para cambiarla): "false" apagaba barrera y semáforo juntos.
+    private const string LegacyControlModuleKey = "module_control_enabled";
+
+    /// <summary>True si ya se eligieron los módulos de este puesto (si no, se preguntan al arrancar).</summary>
+    public async Task<bool> HasModuleSelectionAsync()
+    {
+        await using var context = CreateContext();
+        return await context.SystemConfigs.AnyAsync(c =>
+            c.Key == ModuleCameraKey || c.Key == ModuleBarrierKey || c.Key == ModuleTrafficLightKey);
+    }
+
+    /// <summary>Sin elección guardada se asume todo instalado (así se comportaba la app antes de existir esta opción).</summary>
+    public async Task<InstalledModules> GetInstalledModulesAsync()
+    {
+        await using var context = CreateContext();
+        var values = await context.SystemConfigs
+            .Where(c => c.Key == ModuleCameraKey || c.Key == ModuleBarrierKey
+                     || c.Key == ModuleTrafficLightKey || c.Key == LegacyControlModuleKey)
+            .ToDictionaryAsync(c => c.Key, c => c.Value);
+
+        var legacyAccess = !values.TryGetValue(LegacyControlModuleKey, out var legacy) || legacy != "false";
+        bool Flag(string key, bool fallback) => values.TryGetValue(key, out var v) ? v == "1" : fallback;
+
+        return new InstalledModules(
+            Flag(ModuleCameraKey, true),
+            Flag(ModuleBarrierKey, legacyAccess),
+            Flag(ModuleTrafficLightKey, legacyAccess));
+    }
+
+    public async Task SaveInstalledModulesAsync(InstalledModules modules)
+    {
+        await using var context = CreateContext();
+        foreach (var (key, on) in new[]
+                 {
+                     (ModuleCameraKey, modules.Camera),
+                     (ModuleBarrierKey, modules.Barrier),
+                     (ModuleTrafficLightKey, modules.TrafficLight)
+                 })
+        {
+            var row = await context.SystemConfigs.FirstOrDefaultAsync(c => c.Key == key);
+            if (row is null) context.SystemConfigs.Add(new SystemConfig { Key = key, Value = on ? "1" : "0" });
+            else row.Value = on ? "1" : "0";
+        }
+
+        var legacy = await context.SystemConfigs.FirstOrDefaultAsync(c => c.Key == LegacyControlModuleKey);
+        if (legacy != null) context.SystemConfigs.Remove(legacy);
+
+        await context.SaveChangesAsync();
+    }
+
+    // ── Automatización de barrera y semáforo (de este puesto) ──
+
+    public const string AccessAutomationKey = "access_automation";
+
+    public async Task<AccessAutomationSettings> GetAccessAutomationAsync()
+    {
+        await using var context = CreateContext();
+        var json = await context.SystemConfigs
+            .Where(c => c.Key == AccessAutomationKey)
+            .Select(c => c.Value)
+            .FirstOrDefaultAsync();
+        if (string.IsNullOrWhiteSpace(json)) return new AccessAutomationSettings();
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<AccessAutomationSettings>(json) ?? new AccessAutomationSettings();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Valor dañado: se vuelve a la configuración por defecto (automatización apagada)
+            return new AccessAutomationSettings();
+        }
+    }
+
+    public async Task SaveAccessAutomationAsync(AccessAutomationSettings settings)
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(settings.Normalized());
+        if (json.Length > MaxConfigValueLength)
+            throw new ArgumentException("La configuración de la automatización es demasiado larga (nombre del equipo).");
+
+        await using var context = CreateContext();
+        var row = await context.SystemConfigs.FirstOrDefaultAsync(c => c.Key == AccessAutomationKey);
+        if (row is null) context.SystemConfigs.Add(new SystemConfig { Key = AccessAutomationKey, Value = json });
+        else row.Value = json;
+        await context.SaveChangesAsync();
+    }
+
     // ── Preferencias simples de este puesto (sí/no) ──────────
 
     public async Task<bool> GetFlagAsync(string key, bool defaultValue)
@@ -131,6 +222,56 @@ public class DatabaseService
         var row = await context.SystemConfigs.FirstOrDefaultAsync(c => c.Key == key);
         if (row is null) context.SystemConfigs.Add(new SystemConfig { Key = key, Value = value ? "1" : "0" });
         else row.Value = value ? "1" : "0";
+        await context.SaveChangesAsync();
+    }
+
+    // ── Preferencias de texto de este puesto ─────────────────
+
+    public async Task<string?> GetSettingAsync(string key)
+    {
+        await using var context = CreateContext();
+        return await context.SystemConfigs
+            .Where(c => c.Key == key)
+            .Select(c => c.Value)
+            .FirstOrDefaultAsync();
+    }
+
+    /// <summary>Guarda el valor; con null o vacío borra la preferencia.</summary>
+    public async Task SetSettingAsync(string key, string? value)
+    {
+        if (value is { Length: > MaxConfigValueLength })
+            throw new ArgumentException($"El valor es demasiado largo ({value.Length} de {MaxConfigValueLength} caracteres).");
+
+        await using var context = CreateContext();
+        var row = await context.SystemConfigs.FirstOrDefaultAsync(c => c.Key == key);
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            if (row is not null) context.SystemConfigs.Remove(row);
+        }
+        else if (row is null) context.SystemConfigs.Add(new SystemConfig { Key = key, Value = value });
+        else row.Value = value;
+        await context.SaveChangesAsync();
+    }
+
+    // ── Preferencias numéricas de este puesto ──────────────
+
+    public async Task<int> GetIntAsync(string key, int defaultValue)
+    {
+        await using var context = CreateContext();
+        var value = await context.SystemConfigs
+            .Where(c => c.Key == key)
+            .Select(c => c.Value)
+            .FirstOrDefaultAsync();
+        return int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : defaultValue;
+    }
+
+    public async Task SetIntAsync(string key, int value)
+    {
+        var text = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        await using var context = CreateContext();
+        var row = await context.SystemConfigs.FirstOrDefaultAsync(c => c.Key == key);
+        if (row is null) context.SystemConfigs.Add(new SystemConfig { Key = key, Value = text });
+        else row.Value = text;
         await context.SaveChangesAsync();
     }
 

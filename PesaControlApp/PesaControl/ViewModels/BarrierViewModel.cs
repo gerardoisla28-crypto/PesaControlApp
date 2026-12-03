@@ -34,9 +34,46 @@ public partial class BarrierViewModel : ObservableObject, IUnsavedChanges
         _ = LoadBarriersAsync();
     }
 
+    /// <summary>
+    /// Servicio compartido del equipo (barrera y semáforo en la misma conexión). Llamar con el equipo anterior
+    /// ya desconectado: se suelta la referencia para no volver a usar un servicio descartado.
+    /// </summary>
     public void SetExternalService(IBarrierService? service)
     {
+        if (_barrierService != null && !ReferenceEquals(_barrierService, service))
+        {
+            _barrierService.ConnectionStatusChanged -= OnConnectionStatusChanged;
+            _barrierService.ErrorOccurred -= OnServiceError;
+            _barrierService = null;
+        }
         _externalService = service;
+    }
+
+    /// <summary>Servicio conectado (para consultar la salud del equipo).</summary>
+    public IBarrierService? Service => _barrierService;
+
+    /// <summary>El operador abrió (true) o cerró (false) la barrera con los botones.</summary>
+    public event EventHandler<bool>? ManualMoved;
+
+    /// <summary>
+    /// Mueve la barrera desde la automatización del pesaje. No lanza: devuelve false si la orden no llegó.
+    /// </summary>
+    public async Task<bool> TrySetOpenAsync(bool open)
+    {
+        if (_barrierService == null || !IsConnected) return false;
+        try
+        {
+            if (open) await _barrierService.OpenAsync();
+            else await _barrierService.CloseAsync();
+            IsOpen = open;
+            StatusMessage = open ? "Barrera abierta (automático)" : "Barrera cerrada (automático)";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Error: {ex.Message}";
+            return false;
+        }
     }
 
     // ── Cambios sin guardar ────────────────────────────────
@@ -151,12 +188,14 @@ public partial class BarrierViewModel : ObservableObject, IUnsavedChanges
             await DisconnectAsync();
 
             _barrierService = _externalService ?? CreateService(SelectedBarrier);
+            _barrierService.ConnectionStatusChanged -= OnConnectionStatusChanged;
             _barrierService.ConnectionStatusChanged += OnConnectionStatusChanged;
-            _barrierService.ErrorOccurred += (_, err) =>
-                App.Current.Dispatcher.Invoke(() => StatusMessage = $"Error: {err}");
+            _barrierService.ErrorOccurred -= OnServiceError;
+            _barrierService.ErrorOccurred += OnServiceError;
 
             await _barrierService.ConnectAsync(SelectedBarrier);
             HasBarrier = (_barrierService as IAccessDeviceInfo)?.HasBarrier ?? true;
+            IsConnected = _barrierService.IsConnected;
 
             var status = await _barrierService.GetStatusAsync();
             IsOpen = status;
@@ -201,6 +240,7 @@ public partial class BarrierViewModel : ObservableObject, IUnsavedChanges
             await _barrierService.OpenAsync();
             IsOpen = true;
             StatusMessage = "Barrera abierta";
+            ManualMoved?.Invoke(this, true);
         }
         catch (Exception ex)
         {
@@ -222,6 +262,7 @@ public partial class BarrierViewModel : ObservableObject, IUnsavedChanges
             await _barrierService.CloseAsync();
             IsOpen = false;
             StatusMessage = "Barrera cerrada";
+            ManualMoved?.Invoke(this, false);
         }
         catch (Exception ex)
         {
@@ -250,6 +291,9 @@ public partial class BarrierViewModel : ObservableObject, IUnsavedChanges
         }
     }
 
+    private void OnServiceError(object? sender, string err) =>
+        App.Current?.Dispatcher.BeginInvoke(() => StatusMessage = $"Error: {err}");
+
     private void OnConnectionStatusChanged(object? sender, bool connected)
     {
         App.Current.Dispatcher.Invoke(() =>
@@ -263,7 +307,7 @@ public partial class BarrierViewModel : ObservableObject, IUnsavedChanges
     {
         return config.ConnectionType switch
         {
-            DeviceConnectionType.ModbusRTU or DeviceConnectionType.ModbusTCP => new ModbusBarrierService(),
+            DeviceConnectionType.ModbusRTU or DeviceConnectionType.ModbusTCP => new ModbusAccessService(),
             _ => new BarrierService()
         };
     }
