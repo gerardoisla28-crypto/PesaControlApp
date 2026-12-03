@@ -22,7 +22,7 @@ Cadena de dependencias: `UI → Core, Data → Core`; `Provisioner → Data`.
 - Entity Framework Core: SQLite como almacén local de cada puesto y PostgreSQL (Npgsql) como servidor central (`DatabaseService`, `AppDbContext`, `LocalDbContext`, `CentralDbContext`)
 - System.IO.Ports (serial RS232/RS485/USB), NModbus (Modbus RTU/TCP)
 - LiveCharts2 (gráficos), QuestPDF (PDF), ClosedXML (Excel)
-- Cámaras: LibVLCSharp / OpenCvSharp (RTSP/USB) y DVR Dahua (`DahuaDvrService`, `DahuaHttpClient`)
+- Cámaras: LibVLCSharp / OpenCvSharp (RTSP/USB) y DVR Dahua (`DahuaDvrService`, `DahuaHttpClient`). Las cámaras USB/IP/RTSP (`CameraConfig`) se dan de alta en Configuración › Cámaras (⚙ Config en Cámara Individual); la tarjeta de cámara de Pesaje solo aparece si hay al menos una activa.
 - Argon2id (Konscious) para hash de contraseñas (`Core/Security`)
 
 El archivo de solución es `.slnx` (formato XML de VS2022+, no el `.sln` clásico). Debe compilarse desde `PesaControl/` o usando la ruta al `.slnx`.

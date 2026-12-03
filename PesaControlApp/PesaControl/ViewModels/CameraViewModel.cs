@@ -15,7 +15,6 @@ public partial class CameraViewModel : ObservableObject
 {
     private readonly ICameraService _cameraService;
     private readonly DatabaseService _dbService;
-    private readonly IRepository<CameraConfig> _cameraRepo;
     private readonly IDvrService _dvrService;
     private Timer? _dvrStreamTimer;
 
@@ -27,6 +26,126 @@ public partial class CameraViewModel : ObservableObject
     [ObservableProperty] private string _statusMessage = "Listo";
 
     [ObservableProperty] private bool _isDvrMode;
+
+    // ── Alta de cámaras USB, IP y RTSP ──
+    [ObservableProperty] private bool _isCameraSetupOpen;
+    [ObservableProperty] private string _cameraName = "Cámara 1";
+    [ObservableProperty] private CameraType _cameraType = CameraType.USB;
+    [ObservableProperty] private string _cameraUrl = "0";
+    [ObservableProperty] private string _cameraSetupStatus = "";
+
+    public CameraType[] CameraTypes { get; } = Enum.GetValues<CameraType>();
+
+    /// <summary>Ayuda bajo el campo de dirección, según el tipo elegido.</summary>
+    public string CameraUrlHint => CameraType switch
+    {
+        CameraType.USB => "Número de la cámara en este PC: 0 es la primera, 1 la segunda.",
+        CameraType.IP => "Dirección del video, por ejemplo http://192.168.1.200/video",
+        _ => "Dirección RTSP, por ejemplo rtsp://usuario:clave@192.168.1.200:554/stream1",
+    };
+
+    partial void OnCameraTypeChanged(CameraType value) => OnPropertyChanged(nameof(CameraUrlHint));
+
+    partial void OnSelectedCameraChanged(CameraConfig? value)
+    {
+        if (value is null) return;
+        CameraName = value.Name;
+        CameraType = value.Type;
+        CameraUrl = value.Url;
+        CameraSetupStatus = "";
+    }
+
+    [RelayCommand]
+    private void NewCameraConfig()
+    {
+        SelectedCamera = null;
+        CameraName = $"Cámara {Cameras.Count + 1}";
+        CameraType = CameraType.USB;
+        CameraUrl = "0";
+        CameraSetupStatus = "Complete los datos y pulse Guardar.";
+        IsCameraSetupOpen = true;
+    }
+
+    [RelayCommand]
+    private async Task SaveCameraConfigAsync()
+    {
+        var name = CameraName.Trim();
+        var url = CameraUrl.Trim();
+        if (name.Length == 0)
+        {
+            CameraSetupStatus = "Escriba un nombre para la cámara.";
+            return;
+        }
+        if (CameraType == CameraType.USB ? !int.TryParse(url, out var index) || index < 0 : url.Length == 0)
+        {
+            CameraSetupStatus = CameraType == CameraType.USB
+                ? "Para una cámara USB escriba su número: 0, 1, 2..."
+                : "Escriba la dirección de la cámara.";
+            return;
+        }
+
+        try
+        {
+            await using var ctx = _dbService.CreateContext();
+            var repo = new Repository<CameraConfig>(ctx);
+            int id;
+            if (SelectedCamera is null)
+            {
+                var added = await repo.AddAsync(new CameraConfig { Name = name, Type = CameraType, Url = url, IsActive = true });
+                id = added.Id;
+            }
+            else
+            {
+                var existing = await repo.GetByIdAsync(SelectedCamera.Id);
+                if (existing is null)
+                {
+                    CameraSetupStatus = "La cámara ya no existe. Pulse + Nueva para crearla otra vez.";
+                    await LoadCamerasAsync();
+                    return;
+                }
+                existing.Name = name;
+                existing.Type = CameraType;
+                existing.Url = url;
+                await repo.UpdateAsync(existing);
+                id = existing.Id;
+            }
+
+            await LoadCamerasAsync(id);
+            CameraSetupStatus = $"Guardada «{name}». Pulse Conectar para probarla.";
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Cámaras", $"No se pudo guardar la cámara «{name}»", ex);
+            CameraSetupStatus = $"No se pudo guardar: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteCameraConfigAsync()
+    {
+        if (SelectedCamera is not { } camera)
+        {
+            CameraSetupStatus = "Elija en la lista la cámara que quiere quitar.";
+            return;
+        }
+
+        try
+        {
+            if (IsPreviewRunning) await DisconnectCameraAsync();
+            await using var ctx = _dbService.CreateContext();
+            var repo = new Repository<CameraConfig>(ctx);
+            if (await repo.GetByIdAsync(camera.Id) is { } existing)
+                await repo.DeleteAsync(existing);
+            SelectedCamera = null;
+            await LoadCamerasAsync();
+            CameraSetupStatus = $"Se quitó «{camera.Name}».";
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Cámaras", $"No se pudo quitar la cámara «{camera.Name}»", ex);
+            CameraSetupStatus = $"No se pudo quitar: {ex.Message}";
+        }
+    }
 
     // ── DVR mode ──
     [ObservableProperty] private DvrConfig? _selectedDvrConfig;
@@ -179,8 +298,6 @@ public partial class CameraViewModel : ObservableObject
         _cameraService = cameraService;
         _dvrService = dvrService;
         _dbService = dbService;
-        var ctx = dbService.CreateContext();
-        _cameraRepo = new Repository<CameraConfig>(ctx);
 
         _cameraService.FrameCaptured += OnFrameCaptured;
         _cameraService.ConnectionStatusChanged += OnConnectionStatusChanged;
@@ -628,13 +745,17 @@ public partial class CameraViewModel : ObservableObject
         return img;
     }
 
-    private async Task LoadCamerasAsync()
+    // Contexto nuevo en cada carga: así se ven los cambios hechos desde la sección de alta de cámaras.
+    private async Task LoadCamerasAsync(int? selectId = null)
     {
-        var cameras = await _cameraRepo.FindAsync(c => c.IsActive);
+        await using var ctx = _dbService.CreateContext();
+        var cameras = await new Repository<CameraConfig>(ctx).FindAsync(c => c.IsActive);
         App.Current.Dispatcher.Invoke(() =>
         {
             Cameras.Clear();
-            foreach (var c in cameras) Cameras.Add(c);
+            foreach (var c in cameras.OrderBy(c => c.Name)) Cameras.Add(c);
+            if (selectId is int id)
+                SelectedCamera = Cameras.FirstOrDefault(c => c.Id == id);
         });
     }
 

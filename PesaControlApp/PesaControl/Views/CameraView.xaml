@@ -36,6 +36,7 @@
         <Grid Grid.Row="1" Visibility="{Binding IsDvrMode, Converter={StaticResource InverseBoolToVis}}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
@@ -53,11 +54,53 @@
                             Style="{StaticResource SmallDangerButton}"
                             Margin="0,0,6,0" />
                     <Button Content="Capturar Foto" Command="{Binding CaptureStillCommand}"
-                            Style="{StaticResource SmallButton}" />
+                            Style="{StaticResource SmallButton}"
+                            Margin="0,0,6,0" />
+                    <ToggleButton Content="⚙ Config"
+                                  IsChecked="{Binding IsCameraSetupOpen}"
+                                  Style="{StaticResource SmallToggleButton}" />
                 </WrapPanel>
             </Border>
 
-            <Border Grid.Row="1" Style="{StaticResource DisplayPanel}" Padding="4">
+            <!-- Alta de cámaras USB, IP y RTSP (sin cámaras guardadas no aparece la tarjeta en Pesaje) -->
+            <Border Grid.Row="1" Style="{StaticResource CardPanel}" Margin="0,0,0,8"
+                    Visibility="{Binding IsCameraSetupOpen, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <TextBlock Text="Cámaras de este puesto" FontWeight="Bold" FontSize="14" Margin="0,0,0,4" />
+                    <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,8"
+                               Text="Elija una cámara en la lista de arriba para editarla, o pulse + Nueva. Las cámaras guardadas aparecen en Pesaje y se usan para las fotos de entrada y salida." />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="160" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,8,0">
+                            <TextBlock Text="Nombre" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,2" />
+                            <TextBox Text="{Binding CameraName, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" Margin="0,0,0,8" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                            <TextBlock Text="Tipo" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,2" />
+                            <ComboBox ItemsSource="{Binding CameraTypes}" SelectedItem="{Binding CameraType}" Margin="0,0,0,8" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="Número o dirección" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,2" />
+                    <TextBox Text="{Binding CameraUrl, UpdateSourceTrigger=PropertyChanged}" MaxLength="500" />
+                    <TextBlock Text="{Binding CameraUrlHint}" TextWrapping="Wrap" FontSize="11"
+                               Foreground="{StaticResource TextSecondaryBrush}" Margin="2,3,0,8" />
+                    <WrapPanel>
+                        <Button Content="Guardar" Command="{Binding SaveCameraConfigCommand}"
+                                Style="{StaticResource SmallSuccessButton}" Margin="0,0,6,0" />
+                        <Button Content="+ Nueva" Command="{Binding NewCameraConfigCommand}"
+                                Style="{StaticResource SmallButton}" Margin="0,0,6,0" />
+                        <Button Content="✕ Quitar" Command="{Binding DeleteCameraConfigCommand}"
+                                Style="{StaticResource SmallDangerButton}" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding CameraSetupStatus}" TextWrapping="Wrap"
+                               Style="{StaticResource StatusMessage}" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Row="2" Style="{StaticResource DisplayPanel}" Padding="4">
                 <Grid>
                     <Image Source="{Binding CurrentFrame}"
                            Stretch="Uniform"
