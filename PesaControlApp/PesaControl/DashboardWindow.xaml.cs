@@ -65,7 +65,7 @@ public partial class DashboardWindow : Window
         controlsVm.Modules = modules;
         weighingVm.AccessAutomation = _accessAutomation;
         weighingVm.Modules = modules;
-        var settingsVm = new SettingsViewModel(dbService, _scaleManager, weighingVm, exportImport);
+        var settingsVm = new SettingsViewModel(dbService, _scaleManager, weighingVm, exportImport, currentUser);
         var catalogsVm = new CatalogsViewModel(dbService);
 
         var dvrService = new DahuaDvrService();

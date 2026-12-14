@@ -29,7 +29,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     /// <summary>Módulos adicionales del puesto: ocultan las pestañas Cámaras y Control cuando no están instalados.</summary>
     [ObservableProperty] private ModulesViewModel? _modules;
 
-    public SettingsViewModel(DatabaseService db, ScaleManager? scaleManager = null, WeighingViewModel? weighingVm = null, ExportImportService? exportImport = null)
+    public SettingsViewModel(DatabaseService db, ScaleManager? scaleManager = null, WeighingViewModel? weighingVm = null, ExportImportService? exportImport = null, User? currentUser = null)
     {
         _db = db;
         _scaleManager = scaleManager;
@@ -37,11 +37,11 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         _ticketPrintService = new TicketPrintService(db);
         if (exportImport != null)
         {
-            BackupVM = new BackupViewModel(exportImport);
+            BackupVM = new BackupViewModel(exportImport, currentUser);
         }
         else
         {
-            BackupVM = new BackupViewModel(new ExportImportService(db));
+            BackupVM = new BackupViewModel(new ExportImportService(db), currentUser);
         }
     }
 
