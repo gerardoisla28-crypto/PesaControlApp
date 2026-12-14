@@ -82,6 +82,8 @@ public class DatabaseService
     // Se guardan como JSON en SystemConfigs (sin tocar el esquema): clave scale_options_{Id de báscula}.
 
     private const string ScaleOptionsKeyPrefix = "scale_options_";
+    // Estabilidad calculada por la app ("tolerancia;segundos"); sin fila se usan los valores por defecto.
+    private const string ScaleStabilityKeyPrefix = "scale_stability_";
     private const int MaxConfigValueLength = 500;
 
     public async Task LoadScaleOptionsAsync(IEnumerable<ScaleConfig> scales)
@@ -89,15 +91,20 @@ public class DatabaseService
         var list = scales.ToList();
         if (list.Count == 0) return;
 
-        var keys = list.Select(s => ScaleOptionsKeyPrefix + s.Id).ToList();
+        var keys = list.Select(s => ScaleOptionsKeyPrefix + s.Id)
+            .Concat(list.Select(s => ScaleStabilityKeyPrefix + s.Id)).ToList();
         await using var context = CreateContext();
         var rows = await context.SystemConfigs.Where(c => keys.Contains(c.Key)).ToListAsync();
         var byKey = rows.ToDictionary(r => r.Key, r => r.Value);
 
         foreach (var scale in list)
+        {
             scale.Options = byKey.TryGetValue(ScaleOptionsKeyPrefix + scale.Id, out var json)
                 ? ProtocolOptions.FromJson(json)
                 : null;
+            (scale.StabilityToleranceKg, scale.StabilitySeconds) =
+                StabilityDefaults.Parse(byKey.GetValueOrDefault(ScaleStabilityKeyPrefix + scale.Id));
+        }
     }
 
     public async Task SaveScaleOptionsAsync(ScaleConfig scale)
@@ -119,16 +126,23 @@ public class DatabaseService
             if (row is null) context.SystemConfigs.Add(new SystemConfig { Key = key, Value = json });
             else row.Value = json;
         }
+
+        var stabilityKey = ScaleStabilityKeyPrefix + scale.Id;
+        var stabilityValue = StabilityDefaults.Format(scale.StabilityToleranceKg, scale.StabilitySeconds);
+        var stabilityRow = await context.SystemConfigs.FirstOrDefaultAsync(c => c.Key == stabilityKey);
+        if (stabilityRow is null) context.SystemConfigs.Add(new SystemConfig { Key = stabilityKey, Value = stabilityValue });
+        else stabilityRow.Value = stabilityValue;
+
         await context.SaveChangesAsync();
     }
 
     public async Task DeleteScaleOptionsAsync(int scaleId)
     {
-        var key = ScaleOptionsKeyPrefix + scaleId;
+        var keys = new[] { ScaleOptionsKeyPrefix + scaleId, ScaleStabilityKeyPrefix + scaleId };
         await using var context = CreateContext();
-        var row = await context.SystemConfigs.FirstOrDefaultAsync(c => c.Key == key);
-        if (row is null) return;
-        context.SystemConfigs.Remove(row);
+        var rows = await context.SystemConfigs.Where(c => keys.Contains(c.Key)).ToListAsync();
+        if (rows.Count == 0) return;
+        context.SystemConfigs.RemoveRange(rows);
         await context.SaveChangesAsync();
     }
 

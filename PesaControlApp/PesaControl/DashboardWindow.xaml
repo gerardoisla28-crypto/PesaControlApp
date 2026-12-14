@@ -121,6 +121,47 @@
 
                 <!-- Version -->
                 <StackPanel Grid.Row="3" Margin="15,0,15,15">
+                    <!-- Estado de cada báscula, siempre a la vista: verde conectada, ámbar simulador, rojo desconectada -->
+                    <ItemsControl ItemsSource="{Binding WeighingVM.ScaleDisplays}" Margin="0,0,0,10" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="12" Padding="10,4" Margin="0,0,0,4">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{StaticResource AccentRedBrush}" />
+                                            <Setter Property="ToolTip" Value="Indicador desconectado: revise cable, puerto y alimentación." />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                                    <Setter Property="Background" Value="{StaticResource AccentGreenBrush}" />
+                                                    <Setter Property="ToolTip" Value="Indicador conectado." />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsSimulator}" Value="True">
+                                                    <Setter Property="Background" Value="{StaticResource AccentAmberBrush}" />
+                                                    <Setter Property="ToolTip" Value="Báscula simulada: los pesos no son reales." />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Foreground="White" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="{Binding Name, StringFormat='● {0}: desconectada'}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                                        <Setter Property="Text" Value="{Binding Name, StringFormat='● {0}: conectada'}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsSimulator}" Value="True">
+                                                        <Setter Property="Text" Value="{Binding Name, StringFormat='● {0}: SIMULADOR'}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
                     <Separator Background="{StaticResource SurfaceLightBrush}"
                                Margin="0,0,0,10" />
                     <TextBlock Text="Desarrollado por ARIS Tech"

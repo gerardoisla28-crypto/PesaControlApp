@@ -98,12 +98,14 @@ public partial class WeighingViewModel : ObservableObject
                         Weight = scale.CurrentWeight,
                         IsStable = scale.IsStable,
                         IsConnected = scale.IsConnected,
-                        StatusText = scale.IsConnected ? "Conectado" : "Desconectado"
+                        StatusText = scale.IsConnected ? "Conectado" : "Desconectado",
+                        IsSimulator = scale.Config.ProtocolType == ProtocolType.Simulator
                     });
                 }
                 else
                 {
                     display.Name = scale.Config.Name;
+                    display.IsSimulator = scale.Config.ProtocolType == ProtocolType.Simulator;
                 }
             }
 

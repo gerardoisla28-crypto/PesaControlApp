@@ -114,6 +114,8 @@ public class ScaleManager : IDisposable
             instance.Config.ReadIntervalMs = updated.ReadIntervalMs;
             instance.Config.WeightDecimals = updated.WeightDecimals;
             instance.Config.Options = updated.Options;
+            instance.Config.StabilityToleranceKg = updated.StabilityToleranceKg;
+            instance.Config.StabilitySeconds = updated.StabilitySeconds;
 
             var newProtocol = CreateProtocol(updated);
             await instance.Service.SetProtocol(newProtocol, updated.ToCommunicationConfig());

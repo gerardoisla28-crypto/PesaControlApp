@@ -465,6 +465,8 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
             RegisterAddress = SelectedScale.RegisterAddress,
             ReadIntervalMs = SelectedScale.ReadIntervalMs,
             WeightDecimals = SelectedScale.WeightDecimals,
+            StabilityToleranceKg = SelectedScale.StabilityToleranceKg,
+            StabilitySeconds = SelectedScale.StabilitySeconds,
             Options = SelectedScale.Options?.Clone() ?? new ProtocolOptions()
         };
         SelectedProtocolName = ProtocolCatalog.NameOf(SelectedScale.ProtocolType);
@@ -476,6 +478,14 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     private async Task SaveScaleAsync()
     {
         if (EditingScale is null) return;
+        await StopMonitorAsync();
+
+        if (EditingScale.StabilityToleranceKg is < 0 or > StabilityDefaults.MaxToleranceKg
+            || EditingScale.StabilitySeconds is < 0 or > StabilityDefaults.MaxSeconds)
+        {
+            ScaleStatusMessage = $"Estabilidad: la tolerancia va de 0 a {StabilityDefaults.MaxToleranceKg:0} kg y el tiempo de 0 a {StabilityDefaults.MaxSeconds:0} s.";
+            return;
+        }
 
         var saved = EditingScale;
 
@@ -523,6 +533,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     [RelayCommand]
     private void CancelScaleEditor()
     {
+        _ = StopMonitorAsync();
         IsScaleEditorOpen = false;
         EditingScale = null;
     }
@@ -735,6 +746,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     [RelayCommand]
     private async Task DetectEquipmentAsync()
     {
+        await StopMonitorAsync();
         if (IsDetecting || EditingScale is null) return;
 
         IsDetecting = true;
@@ -778,6 +790,9 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
                 SlaveId = result.SlaveId,
                 RegisterAddress = EditingScale.RegisterAddress,
                 ReadIntervalMs = EditingScale.ReadIntervalMs,
+                WeightDecimals = EditingScale.WeightDecimals,
+                StabilityToleranceKg = EditingScale.StabilityToleranceKg,
+                StabilitySeconds = EditingScale.StabilitySeconds,
                 Options = result.Options ?? EditingScale.Options ?? new ProtocolOptions()
             };
 
@@ -803,6 +818,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     private async Task TestConnectionAsync()
     {
         if (EditingScale is null) return;
+        await StopMonitorAsync();
 
         ScaleStatusMessage = "Probando conexión...";
         var reconnect = new List<ScaleInstance>();

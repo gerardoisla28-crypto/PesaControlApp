@@ -6,7 +6,7 @@ namespace PesaControl.Core.Services;
 /// Báscula virtual para demostraciones y pruebas sin hardware. Repite el ciclo de un camión:
 /// báscula vacía, subida del peso, peso estable, bajada y vacía de nuevo.
 /// </summary>
-public class SimulatorProtocol : IWeighingProtocol, IDisposable
+public class SimulatorProtocol : IWeighingProtocol, IRawTrafficSource, IDisposable
 {
     private enum Phase { Empty, Rising, Stable, Falling }
 
@@ -24,6 +24,7 @@ public class SimulatorProtocol : IWeighingProtocol, IDisposable
     public event EventHandler<WeightReading>? WeightChanged;
     public event EventHandler<bool>? ConnectionStatusChanged;
     public event EventHandler<string>? ErrorOccurred;
+    public event EventHandler<RawTraffic>? RawTraffic;
 
     public Task ConnectAsync(CommunicationConfig config)
     {
@@ -127,13 +128,16 @@ public class SimulatorProtocol : IWeighingProtocol, IDisposable
         var moving = _phase is Phase.Rising or Phase.Falling;
         // Ruido de ±1 kg al reposo y de ±15 kg mientras el camión se mueve.
         var noise = moving ? _random.Next(-15, 16) : _random.Next(-1, 2);
-        var value = Math.Max(0, _current - _offset + (_current > 0 ? noise : 0));
+        var value = Math.Round(Math.Max(0, _current - _offset + (_current > 0 ? noise : 0)));
+        // Trama de ejemplo con el aspecto de un visor ASCII típico, para ver algo en la lectura en vivo.
+        var frame = $"{(moving ? "US" : "ST")},GS,{value,8:0} kg\r\n";
+        RawTraffic?.Invoke(this, new RawTraffic(System.Text.Encoding.ASCII.GetBytes(frame), false, DateTime.Now));
         return new WeightReading
         {
-            Value = Math.Round(value),
+            Value = value,
             IsStable = !moving,
             Timestamp = DateTime.Now,
-            RawData = $"SIM {value:0}"
+            RawData = frame.TrimEnd()
         };
     }
 

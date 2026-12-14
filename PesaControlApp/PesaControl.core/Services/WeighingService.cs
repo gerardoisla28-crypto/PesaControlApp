@@ -6,7 +6,9 @@ public class WeighingService
 {
     private IWeighingProtocol _protocol;
     private CommunicationConfig _config;
-    private readonly List<decimal> _readingsWindow = new();
+    // Lecturas desde que el peso entró en la banda de tolerancia actual (para la estabilidad calculada por la app).
+    private readonly List<decimal> _band = new();
+    private DateTime _bandStartUtc;
     private EventHandler<bool>? _connectionHandler;
     private EventHandler<string>? _errorHandler;
 
@@ -19,8 +21,10 @@ public class WeighingService
     public WeightReading? LastReading { get; private set; }
     // Momento (UTC) de la última lectura válida: sirve para no dar por estable un peso que dejó de llegar.
     public DateTime LastUpdateUtc { get; private set; }
-    public int StableWindowSize { get; set; } = 5;
-    public decimal ToleranceKg { get; set; } = 2m;
+    /// <summary>Variación máxima (kg) para considerar el peso quieto. Se toma de la configuración de la báscula.</summary>
+    public decimal ToleranceKg => _config.StabilityToleranceKg;
+    /// <summary>Tiempo (s) que el peso debe quedarse dentro de la tolerancia.</summary>
+    public decimal StableSeconds => _config.StabilitySeconds;
 
     public event EventHandler<decimal>? WeightUpdated;
     public event EventHandler<bool>? StabilityChanged;
@@ -49,6 +53,7 @@ public class WeighingService
         _protocol = protocol;
         DetectedDecimals = 0;
         _config = config;
+        _band.Clear();
         WireEvents();
 
         // Si estaba conectada, reconectar con la nueva configuración para no quedar en 0 hasta pulsar Conectar.
@@ -104,20 +109,44 @@ public class WeighingService
         LastUpdateUtc = DateTime.UtcNow;
         WeightUpdated?.Invoke(this, CurrentWeight);
 
-        _readingsWindow.Add(CurrentWeight);
-        if (_readingsWindow.Count > StableWindowSize)
-            _readingsWindow.RemoveAt(0);
-
-        if (_readingsWindow.Count < 2) return;
-
-        var avg = _readingsWindow.Average();
-        var maxDev = _readingsWindow.Max() - _readingsWindow.Min();
-        var stable = maxDev <= ToleranceKg && reading.IsStable;
+        // Se evalúa siempre (aunque el visor diga inestable) para que la banda siga al peso real.
+        var steady = IsSteady(CurrentWeight, LastUpdateUtc);
+        var stable = reading.IsStable && steady;
 
         if (stable != IsStable)
         {
             IsStable = stable;
             StabilityChanged?.Invoke(this, IsStable);
         }
+    }
+
+    /// <summary>
+    /// El peso está quieto si desde hace <see cref="StableSeconds"/> no se sale de una banda de
+    /// <see cref="ToleranceKg"/> kg. Con 0 segundos solo cuenta lo que informa el visor.
+    /// </summary>
+    private bool IsSteady(decimal weight, DateTime nowUtc)
+    {
+        if (StableSeconds <= 0) return true;
+
+        _band.Add(weight);
+        if (_band.Count == 1) _bandStartUtc = nowUtc;
+
+        if (_band.Max() - _band.Min() > ToleranceKg)
+        {
+            // Se movió: empieza una banda nueva con esta lectura.
+            _band.Clear();
+            _band.Add(weight);
+            _bandStartUtc = nowUtc;
+        }
+        else if (_band.Count > 200)
+        {
+            // Visores que transmiten muy rápido: basta conservar el mínimo y el máximo de la banda.
+            var (min, max) = (_band.Min(), _band.Max());
+            _band.Clear();
+            _band.Add(min);
+            _band.Add(max);
+        }
+
+        return _band.Count >= 2 && (nowUtc - _bandStartUtc).TotalSeconds >= (double)StableSeconds;
     }
 }

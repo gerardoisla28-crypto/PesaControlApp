@@ -8,6 +8,19 @@ namespace PesaControl.Core.Services;
 /// <summary>Canal de bytes (puerto serie/USB o TCP) que usan los protocolos configurables.</summary>
 public abstract class ByteChannel : IDisposable
 {
+    /// <summary>Cada bloque de bytes leído o escrito, para la lectura en vivo de la trama cruda.</summary>
+    public event EventHandler<RawTraffic>? Traffic;
+
+    protected void ReportRead(byte[] buffer, int offset, int count)
+    {
+        if (count > 0) Traffic?.Invoke(this, RawTraffic.Received(buffer, offset, count));
+    }
+
+    protected void ReportWrite(byte[] data)
+    {
+        if (data.Length > 0) Traffic?.Invoke(this, RawTraffic.Written(data));
+    }
+
     public abstract bool IsOpen { get; }
     public abstract Task OpenAsync(CancellationToken ct);
     public abstract void Close();
@@ -79,6 +92,7 @@ public sealed class SerialChannel : ByteChannel
     public override Task WriteAsync(byte[] data, CancellationToken ct)
     {
         _port!.Write(data, 0, data.Length);
+        ReportWrite(data);
         return Task.CompletedTask;
     }
 
@@ -92,7 +106,9 @@ public sealed class SerialChannel : ByteChannel
             try
             {
                 port.ReadTimeout = Math.Max(timeoutMs, 1);
-                return port.Read(buffer, offset, count);
+                var n = port.Read(buffer, offset, count);
+                ReportRead(buffer, offset, n);
+                return n;
             }
             catch (TimeoutException) { return 0; }
             catch (InvalidOperationException) { return 0; }
@@ -154,7 +170,10 @@ public sealed class TcpChannel : ByteChannel
     }
 
     public override async Task WriteAsync(byte[] data, CancellationToken ct)
-        => await _stream!.WriteAsync(data, ct);
+    {
+        await _stream!.WriteAsync(data, ct);
+        ReportWrite(data);
+    }
 
     public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, int timeoutMs, CancellationToken ct)
     {
@@ -165,7 +184,9 @@ public sealed class TcpChannel : ByteChannel
         timeout.CancelAfter(Math.Max(timeoutMs, 1));
         try
         {
-            return await stream.ReadAsync(buffer.AsMemory(offset, count), timeout.Token);
+            var n = await stream.ReadAsync(buffer.AsMemory(offset, count), timeout.Token);
+            ReportRead(buffer, offset, n);
+            return n;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return 0; }
         catch (IOException) { return 0; }

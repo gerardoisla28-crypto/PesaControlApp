@@ -6,7 +6,7 @@ namespace PesaControl.Core.Services;
 /// Modbus RTU / ASCII / TCP con el mapa de registros definido por el usuario (ProtocolOptions):
 /// función, dirección, tipo de dato, orden de palabras, divisor, bit de estabilidad y comandos de tara/cero.
 /// </summary>
-public class ConfigurableModbusProtocol : IWeighingProtocol, IDisposable
+public class ConfigurableModbusProtocol : IWeighingProtocol, IRawTrafficSource, IDisposable
 {
     private const int ErrorReportThreshold = 5;
 
@@ -28,6 +28,7 @@ public class ConfigurableModbusProtocol : IWeighingProtocol, IDisposable
     public event EventHandler<WeightReading>? WeightChanged;
     public event EventHandler<bool>? ConnectionStatusChanged;
     public event EventHandler<string>? ErrorOccurred;
+    public event EventHandler<RawTraffic>? RawTraffic;
 
     public async Task ConnectAsync(CommunicationConfig config)
     {
@@ -42,6 +43,7 @@ public class ConfigurableModbusProtocol : IWeighingProtocol, IDisposable
             _channel = _transport == ModbusTransport.Tcp
                 ? new TcpChannel(config.IpAddress, config.TcpPort)
                 : new SerialChannel(config, dtrRts: false);
+            _channel.Traffic += (_, t) => RawTraffic?.Invoke(this, t);
             await _channel.OpenAsync(CancellationToken.None);
             _client = new ModbusClient(_channel, _transport);
 

@@ -125,8 +125,13 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0" Margin="0,0,6,0">
                                             <Label Content="Puerto" Style="{StaticResource FormLabel}" />
-                                            <ComboBox ItemsSource="{Binding AvailablePorts}"
-                                                      SelectedItem="{Binding EditingScale.PortName}" />
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="↻" Command="{Binding RefreshPortsCommand}"
+                                                        Style="{StaticResource SmallButton}" Margin="4,0,0,0" Padding="8,2"
+                                                        ToolTip="Actualizar la lista de puertos (por ejemplo, tras enchufar el cable USB)" />
+                                                <ComboBox ItemsSource="{Binding AvailablePorts}"
+                                                          SelectedItem="{Binding EditingScale.PortName}" />
+                                            </DockPanel>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Margin="3,0">
                                             <Label Content="Baudrate" Style="{StaticResource FormLabel}" />
@@ -327,6 +332,96 @@
                                             <Label Content="Comando de cero (opcional)" Style="{StaticResource FormLabel}" />
                                             <TextBox Text="{Binding EditingScale.Options.ZeroCommand}" />
                                         </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Estabilidad calculada por la app -->
+                            <Border Background="{StaticResource SurfaceDarkBrush}"
+                                    CornerRadius="6" Padding="12" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="Estabilidad del peso" FontWeight="Bold"
+                                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,2" />
+                                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,6"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               Text="Además de lo que informa el visor, la app exige que el peso no varíe más de la tolerancia durante el tiempo indicado. Use una tolerancia igual o mayor a la división del visor (por ejemplo 10 o 20 kg). Con 0 segundos solo cuenta lo que dice el visor." />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                            <Label Content="Tolerancia (kg)" Style="{StaticResource FormLabel}" />
+                                            <TextBox Text="{Binding EditingScale.StabilityToleranceKg}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Margin="3,0">
+                                            <Label Content="Tiempo quieto (s)" Style="{StaticResource FormLabel}" />
+                                            <TextBox Text="{Binding EditingScale.StabilitySeconds}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Lectura en vivo: peso interpretado y trama cruda -->
+                            <Border Background="{StaticResource SurfaceDarkBrush}"
+                                    CornerRadius="6" Padding="12" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="Lectura en vivo" FontWeight="Bold"
+                                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,2" />
+                                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               Text="Abre el puerto con los datos de este formulario (sin guardarlos) y muestra lo que envía el visor. Mientras está abierta, Pesaje no lee esta báscula; se reconecta al detenerla o al salir de Configuración." />
+                                    <WrapPanel Margin="0,0,0,8">
+                                        <Button Content="▶ Iniciar lectura en vivo" Command="{Binding StartMonitorCommand}"
+                                                Style="{StaticResource SmallSuccessButton}" Margin="0,0,6,0" />
+                                        <Button Content="■ Detener" Command="{Binding StopMonitorCommand}"
+                                                Style="{StaticResource SmallDangerButton}" Margin="0,0,12,0" />
+                                        <CheckBox Content="Pausar" IsChecked="{Binding IsMonitorPaused}"
+                                                  VerticalAlignment="Center" Margin="0,0,12,0" />
+                                        <CheckBox Content="Mostrar hexadecimal" IsChecked="{Binding MonitorShowHex}"
+                                                  VerticalAlignment="Center" Margin="0,0,12,0" />
+                                        <Button Content="Copiar" Command="{Binding CopyMonitorCommand}"
+                                                Style="{StaticResource SmallButton}" Margin="0,0,6,0" />
+                                        <Button Content="Limpiar" Command="{Binding ClearMonitorCommand}"
+                                                Style="{StaticResource SmallWarningButton}" />
+                                    </WrapPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="200" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Top">
+                                            <TextBlock Text="PESO INTERPRETADO" FontSize="11"
+                                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBlock Text="{Binding MonitorWeightText}" FontFamily="Consolas"
+                                                       FontSize="28" FontWeight="Bold" Margin="0,2,0,6" />
+                                            <Border CornerRadius="10" Padding="10,3" HorizontalAlignment="Left">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{StaticResource TextSecondaryBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding MonitorStateKind}" Value="Stable">
+                                                                <Setter Property="Background" Value="{StaticResource AccentGreenBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding MonitorStateKind}" Value="Unstable">
+                                                                <Setter Property="Background" Value="{StaticResource AccentOrangeBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding MonitorStateKind}" Value="Error">
+                                                                <Setter Property="Background" Value="{StaticResource AccentRedBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding MonitorStateText}" Foreground="White" FontWeight="Bold" />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBox Grid.Column="1" Text="{Binding MonitorText, Mode=OneWay}"
+                                                 IsReadOnly="True" FontFamily="Consolas" FontSize="12"
+                                                 Background="#111418" Foreground="#7CFC9A"
+                                                 Height="220" TextWrapping="NoWrap"
+                                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                                 TextChanged="MonitorText_TextChanged" />
                                     </Grid>
                                 </StackPanel>
                             </Border>

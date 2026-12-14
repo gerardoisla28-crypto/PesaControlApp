@@ -13,6 +13,8 @@ public partial class ScaleDisplay : ObservableObject
     [ObservableProperty] private bool _isStable;
     [ObservableProperty] private bool _isConnected;
     [ObservableProperty] private string _statusText = "Desconectado";
+    /// <summary>Báscula simulada (demostración): se marca en ámbar para no confundirla con una real.</summary>
+    [ObservableProperty] private bool _isSimulator;
 
     public ScaleDisplay(int id, string name)
     {

@@ -4,7 +4,7 @@ using PesaControl.Core.Models;
 
 namespace PesaControl.Core.Services;
 
-public class SensocProtocol : IWeighingProtocol, IDisposable
+public class SensocProtocol : IWeighingProtocol, IRawTrafficSource, IDisposable
 {
     private SerialPort? _port;
     private CommunicationConfig? _config;
@@ -25,6 +25,7 @@ public class SensocProtocol : IWeighingProtocol, IDisposable
     public event EventHandler<WeightReading>? WeightChanged;
     public event EventHandler<bool>? ConnectionStatusChanged;
     public event EventHandler<string>? ErrorOccurred;
+    public event EventHandler<RawTraffic>? RawTraffic;
 
     public async Task ConnectAsync(CommunicationConfig config)
     {
@@ -82,6 +83,7 @@ public class SensocProtocol : IWeighingProtocol, IDisposable
         {
             if (_port?.IsOpen != true || _disposed) return Task.FromResult(false);
             _port.Write("T\r\n");
+            RawTraffic?.Invoke(this, Services.RawTraffic.Written(System.Text.Encoding.ASCII.GetBytes("T\r\n")));
             return Task.FromResult(true);
         }
         catch
@@ -96,6 +98,7 @@ public class SensocProtocol : IWeighingProtocol, IDisposable
         {
             if (_port?.IsOpen != true || _disposed) return Task.FromResult(false);
             _port.Write("Z\r\n");
+            RawTraffic?.Invoke(this, Services.RawTraffic.Written(System.Text.Encoding.ASCII.GetBytes("Z\r\n")));
             return Task.FromResult(true);
         }
         catch
@@ -127,6 +130,7 @@ public class SensocProtocol : IWeighingProtocol, IDisposable
                 // Fallback: send weight request command
                 var cmd = "W\r\n"u8.ToArray();
                 _port.Write(cmd, 0, cmd.Length);
+                RawTraffic?.Invoke(this, Services.RawTraffic.Written(cmd));
 
                 await Task.Delay(100, ct);
 
@@ -163,6 +167,7 @@ public class SensocProtocol : IWeighingProtocol, IDisposable
             if (total == 0) return [];
             var result = new byte[total];
             Array.Copy(buf, result, total);
+            RawTraffic?.Invoke(this, Services.RawTraffic.Received(result, 0, total));
             return result;
         }
         catch
@@ -179,6 +184,7 @@ public class SensocProtocol : IWeighingProtocol, IDisposable
         {
             var raw = _port?.ReadExisting();
             if (string.IsNullOrEmpty(raw)) return;
+            RawTraffic?.Invoke(this, Services.RawTraffic.Received(System.Text.Encoding.Latin1.GetBytes(raw), 0, raw.Length));
 
             _hasPendingData = true;
             ProcessIncomingData(raw);
