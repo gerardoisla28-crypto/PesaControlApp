@@ -13,6 +13,9 @@ public class ExportImportService
 {
     private readonly DatabaseService _db;
     private readonly IPasswordHasher _passwordHasher = new Argon2idPasswordHasher();
+
+    // Preferencias propias de cada equipo: no viajan en el respaldo ni se pisan al restaurar.
+    private static readonly string[] StationOnlyKeys = [DatabaseService.StationCodeKey, PhotoStorage.RootSettingKey];
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -44,13 +47,11 @@ public class ExportImportService
         int totalPhotos = package.Photos.Count;
         foreach (var photo in package.Photos)
         {
-            var photosDir = GetPhotosDirectory();
-            var sourcePath = Path.Combine(photosDir, photo.FileName);
-            if (File.Exists(sourcePath))
+            if (File.Exists(photo.SourcePath))
             {
-                var photoEntry = archive.CreateEntry($"photos/{photo.FileName}", CompressionLevel.Optimal);
+                var photoEntry = archive.CreateEntry(photo.RelativePath, CompressionLevel.Optimal);
                 await using var entryStream = photoEntry.Open();
-                await using var fileStream = File.OpenRead(sourcePath);
+                await using var fileStream = File.OpenRead(photo.SourcePath);
                 await fileStream.CopyToAsync(entryStream);
             }
             photoIndex++;
@@ -117,11 +118,13 @@ public class ExportImportService
                 {
                     if (entry.FullName.StartsWith("photos/") && !entry.FullName.EndsWith("/"))
                     {
-                        var fileName = Path.GetFileName(entry.FullName);
+                        // La ruta dentro del zip se valida: un respaldo alterado no puede escribir fuera de la carpeta de fotos.
+                        var relative = PhotoStorage.NormalizeRelative(entry.FullName["photos/".Length..]);
+                        if (relative is null) continue;
                         await using var entryStream = entry.Open();
                         using var ms = new MemoryStream();
                         await entryStream.CopyToAsync(ms);
-                        extractedPhotos[fileName] = ms.ToArray();
+                        extractedPhotos[relative] = ms.ToArray();
                     }
                 }
             }
@@ -133,8 +136,9 @@ public class ExportImportService
             using var context = _db.CreateContext();
             await context.Database.MigrateAsync();
 
-            // El código de puesto es de este equipo: se conserva aunque el respaldo venga de otro puesto.
+            // El código de puesto y la carpeta de fotos son de este equipo: se conservan aunque el respaldo venga de otro puesto.
             var stationCode = await _db.GetStationCodeAsync();
+            var photosRoot = await _db.GetSettingAsync(PhotoStorage.RootSettingKey);
 
             // La restauración reemplaza todos los datos; si algo falla, la transacción deja la base como estaba.
             await using var transaction = await context.Database.BeginTransactionAsync();
@@ -227,7 +231,7 @@ public class ExportImportService
 
             if (package.SystemConfigs.Count > 0)
             {
-                context.SystemConfigs.AddRange(package.SystemConfigs.Where(c => c.Key != DatabaseService.StationCodeKey));
+                context.SystemConfigs.AddRange(package.SystemConfigs.Where(c => !StationOnlyKeys.Contains(c.Key)));
                 await context.SaveChangesAsync();
             }
             result.SystemConfigsImported = package.SystemConfigs.Count;
@@ -237,14 +241,18 @@ public class ExportImportService
                 context.SystemConfigs.Add(new SystemConfig { Key = DatabaseService.StationCodeKey, Value = stationCode });
                 await context.SaveChangesAsync();
             }
+            if (!string.IsNullOrWhiteSpace(photosRoot))
+            {
+                context.SystemConfigs.Add(new SystemConfig { Key = PhotoStorage.RootSettingKey, Value = photosRoot });
+                await context.SaveChangesAsync();
+            }
 
             progress?.Report(70);
 
-            var photosDir = GetPhotosDirectory();
-            Directory.CreateDirectory(photosDir);
             foreach (var kvp in extractedPhotos)
             {
-                var destPath = Path.Combine(photosDir, kvp.Key);
+                var destPath = PhotoStorage.Resolve(kvp.Key);
+                Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
                 await File.WriteAllBytesAsync(destPath, kvp.Value);
             }
             result.PhotosImported = extractedPhotos.Count;
@@ -255,17 +263,8 @@ public class ExportImportService
             {
                 foreach (var record in package.WeighingRecords)
                 {
-                    var fileName = $"{record.TicketNumber}-entry.jpg";
-                    if (extractedPhotos.ContainsKey(fileName) && !string.IsNullOrEmpty(record.PhotoPath))
-                    {
-                        record.PhotoPath = Path.Combine(photosDir, fileName);
-                    }
-
-                    var exitFileName = $"{record.TicketNumber}-exit.jpg";
-                    if (extractedPhotos.ContainsKey(exitFileName) && !string.IsNullOrEmpty(record.PhotoPathExit))
-                    {
-                        record.PhotoPathExit = Path.Combine(photosDir, exitFileName);
-                    }
+                    record.PhotoPath = RestoredPhotoPaths(record.PhotoPath, extractedPhotos);
+                    record.PhotoPathExit = RestoredPhotoPaths(record.PhotoPathExit, extractedPhotos);
                 }
 
                 await context.SaveChangesAsync();
@@ -347,7 +346,7 @@ public class ExportImportService
         progress?.Report(40);
 
         // El código de puesto es propio de cada equipo: no viaja en los respaldos.
-        package.SystemConfigs = await context.SystemConfigs.Where(c => c.Key != DatabaseService.StationCodeKey).ToListAsync();
+        package.SystemConfigs = await context.SystemConfigs.Where(c => !StationOnlyKeys.Contains(c.Key)).ToListAsync();
         progress?.Report(45);
 
         package.BarrierConfigs = await context.BarrierConfigs.ToListAsync();
@@ -356,21 +355,17 @@ public class ExportImportService
         package.TicketTemplates = await context.TicketTemplates.ToListAsync();
         progress?.Report(50);
 
-        var photosDir = GetPhotosDirectory();
-        var photoFiles = new HashSet<string>();
+        var photoFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var weigh in package.WeighingRecords)
         {
-            if (!string.IsNullOrEmpty(weigh.PhotoPath))
+            foreach (var stored in PhotoList.Split(weigh.PhotoPath).Concat(PhotoList.Split(weigh.PhotoPathExit)))
             {
-                var fileName = Path.GetFileName(weigh.PhotoPath);
-                if (File.Exists(weigh.PhotoPath) && photoFiles.Add(fileName))
-                    package.Photos.Add(new PhotoEntry { FileName = fileName, RelativePath = $"photos/{fileName}" });
-            }
-            if (!string.IsNullOrEmpty(weigh.PhotoPathExit))
-            {
-                var fileName = Path.GetFileName(weigh.PhotoPathExit);
-                if (File.Exists(weigh.PhotoPathExit) && photoFiles.Add(fileName))
-                    package.Photos.Add(new PhotoEntry { FileName = fileName, RelativePath = $"photos/{fileName}" });
+                var source = PhotoStorage.Resolve(stored);
+                if (!File.Exists(source)) continue;
+                // Las rutas relativas conservan su carpeta de año y mes; las absolutas antiguas van a la raíz.
+                var name = Path.IsPathFullyQualified(stored) ? Path.GetFileName(stored) : PhotoStorage.NormalizeRelative(stored);
+                if (name is null || !photoFiles.Add(name)) continue;
+                package.Photos.Add(new PhotoEntry { FileName = name, RelativePath = $"photos/{name}", SourcePath = source });
             }
         }
 
@@ -397,5 +392,11 @@ public class ExportImportService
         return Convert.ToHexStringLower(hash);
     }
 
-    private static string GetPhotosDirectory() => DatabaseSettings.GetPhotosDirectory();
+    // Las rutas relativas se conservan. Una ruta absoluta antigua cuya foto viene en el respaldo pasa a ser
+    // relativa (la foto se restauró en la raíz); si no viene, se deja tal cual por si el archivo sigue ahí.
+    private static string? RestoredPhotoPaths(string? stored, Dictionary<string, byte[]> extractedPhotos)
+        => PhotoList.Join(PhotoList.Split(stored).Select(path =>
+            Path.IsPathFullyQualified(path) && extractedPhotos.ContainsKey(Path.GetFileName(path))
+                ? Path.GetFileName(path)
+                : path));
 }

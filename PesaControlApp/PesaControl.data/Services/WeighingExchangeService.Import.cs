@@ -239,13 +239,13 @@ public partial class WeighingExchangeService
             GrossWeight = i.GrossWeight,
             WeightDecimals = i.WeightDecimals,
             EntryScaleName = i.EntryScaleName,
-            PhotoPath = CopyPhoto(zip, i.PhotoFile, result),
+            PhotoPath = CopyPhotos(zip, EntryPhotoNames(i), i.WeighInTime, result),
             WeighOutTime = i.WeighOutTime,
             TareWeight = i.TareWeight,
             NetWeight = i.NetWeight,
             ExitScaleName = i.ExitScaleName,
             IsExitWeightManual = i.IsExitWeightManual,
-            PhotoPathExit = CopyPhoto(zip, i.PhotoFileExit, result),
+            PhotoPathExit = CopyPhotos(zip, ExitPhotoNames(i), i.WeighOutTime ?? i.WeighInTime, result),
             LicensePlate = i.LicensePlate,
             PlateCountry = i.PlateCountry,
             OperatorName = i.OperatorName,
@@ -330,10 +330,10 @@ public partial class WeighingExchangeService
         }
 
         // Fotos: solo se completan si faltan (dos fotos distintas no son un conflicto que resolver)
-        if (!PhotoExists(local.PhotoPath) && CopyPhoto(zip, i.PhotoFile, result) is { } entryPhoto)
-        { local.PhotoPath = entryPhoto; changed = true; }
-        if (!PhotoExists(local.PhotoPathExit) && CopyPhoto(zip, i.PhotoFileExit, result) is { } exitPhoto)
-        { local.PhotoPathExit = exitPhoto; changed = true; }
+        if (!PhotoStorage.HasAny(local.PhotoPath) && CopyPhotos(zip, EntryPhotoNames(i), i.WeighInTime, result) is { } entryPhotos)
+        { local.PhotoPath = entryPhotos; changed = true; }
+        if (!PhotoStorage.HasAny(local.PhotoPathExit) && CopyPhotos(zip, ExitPhotoNames(i), i.WeighOutTime ?? i.WeighInTime, result) is { } exitPhotos)
+        { local.PhotoPathExit = exitPhotos; changed = true; }
 
         // Estado: una anulación prevalece; si no, el más avanzado
         var status = MergeStatus(local.Status, i.Status);
@@ -351,25 +351,34 @@ public partial class WeighingExchangeService
     private static void Conflict(ExchangeImportResult result, string ticket, string field, string local, string incoming)
         => result.Conflicts.Add(new ExchangeConflict { TicketNumber = ticket, Field = field, LocalValue = local, IncomingValue = incoming });
 
-    private static bool PhotoExists(string? path) => !string.IsNullOrEmpty(path) && File.Exists(path);
+    // Un archivo de una versión anterior solo trae PhotoFile/PhotoFileExit.
+    private static IEnumerable<string?> EntryPhotoNames(ExchangeWeighing i) => PhotoNames(i.PhotoFiles, i.PhotoFile);
+    private static IEnumerable<string?> ExitPhotoNames(ExchangeWeighing i) => PhotoNames(i.PhotoFilesExit, i.PhotoFileExit);
+    private static IEnumerable<string?> PhotoNames(List<string>? all, string? single) => all ?? (IEnumerable<string?>)new[] { single };
 
-    // Copia la foto del archivo a la carpeta local. Solo se usa el nombre del archivo: nunca una ruta del zip.
-    private static string? CopyPhoto(ZipArchive zip, string? fileName, ExchangeImportResult result)
+    // Copia las fotos del archivo a la carpeta del mes del pesaje y devuelve sus rutas relativas (null si no hay).
+    // Solo se usa el nombre del archivo: nunca una ruta del zip.
+    private static string? CopyPhotos(ZipArchive zip, IEnumerable<string?> fileNames, DateTime when, ExchangeImportResult result)
     {
-        if (string.IsNullOrWhiteSpace(fileName)) return null;
-        var safeName = Path.GetFileName(fileName);
-        var entry = safeName.Length == 0 ? null : zip.GetEntry($"photos/{safeName}");
-        if (entry is null) return null;
-
-        var directory = DatabaseSettings.GetPhotosDirectory();
-        Directory.CreateDirectory(directory);
-        var destination = Path.Combine(directory, safeName);
-        if (!File.Exists(destination))
+        var copied = new List<string>();
+        foreach (var fileName in fileNames)
         {
-            entry.ExtractToFile(destination);
-            result.PhotosCopied++;
+            if (string.IsNullOrWhiteSpace(fileName)) continue;
+            var safeName = Path.GetFileName(fileName);
+            var entry = safeName.Length == 0 ? null : zip.GetEntry($"photos/{safeName}");
+            if (entry is null) continue;
+
+            var relative = $"{PhotoStorage.MonthFolder(when)}/{safeName}";
+            var destination = PhotoStorage.Resolve(relative);
+            if (!File.Exists(destination))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                entry.ExtractToFile(destination);
+                result.PhotosCopied++;
+            }
+            copied.Add(relative);
         }
-        return destination;
+        return PhotoList.Join(copied);
     }
 
     // Si el archivo trae tickets de este mismo puesto (por ejemplo, tras reinstalar el equipo), el contador

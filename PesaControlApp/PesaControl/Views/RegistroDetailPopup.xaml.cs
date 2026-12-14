@@ -1,8 +1,9 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using PesaControl.Core.Models;
+using PesaControl.Data.Data;
 using PesaControl.UI.Services;
 using PesaControl.UI.Views;
 
@@ -26,13 +27,14 @@ public partial class RegistroDetailPopup : Window
     public string StatusText { get; }
     public Brush StatusColor { get; }
     public WeighingRecord Record { get; }
-    public bool HasPhotos =>
-        (!string.IsNullOrEmpty(Record.PhotoPath) && File.Exists(Record.PhotoPath)) ||
-        (!string.IsNullOrEmpty(Record.PhotoPathExit) && File.Exists(Record.PhotoPathExit));
+    public bool HasPhotos => PhotoStorage.HasAny(Record.PhotoPath) || PhotoStorage.HasAny(Record.PhotoPathExit);
 
-    public RegistroDetailPopup(WeighingRecord record)
+    private readonly TicketPrintService _ticketPrinter;
+
+    public RegistroDetailPopup(WeighingRecord record, TicketPrintService? ticketPrinter = null)
     {
         Record = record;
+        _ticketPrinter = ticketPrinter ?? new TicketPrintService(null);
         TicketInfo = $"Ticket: {record.TicketNumber}";
         TicketNumber = record.TicketNumber;
         LicensePlate = record.LicensePlate;
@@ -69,13 +71,17 @@ public partial class RegistroDetailPopup : Window
         DataContext = this;
     }
 
-    private void PrintTicket_Click(object sender, RoutedEventArgs e)
+    private async void PrintTicket_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new PrintDialog();
-        if (dlg.ShowDialog() == true)
+        try
         {
-            var printer = new WindowsPrinter(dlg.PrintQueue.Name);
-            _ = printer.PrintAsync(Record, new TicketTemplate { Header = "PESACONTROL PRO" });
+            var result = await _ticketPrinter.PrintAsync(Record);
+            if (!result.Printed)
+                MessageBox.Show(this, result.Message, "Imprimir ticket", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"No se pudo imprimir: {ex.Message}", "Imprimir ticket", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 

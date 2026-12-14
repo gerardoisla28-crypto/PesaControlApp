@@ -20,10 +20,9 @@ public partial class WeighingViewModel : ObservableObject
     private readonly ScaleManager _scaleManager;
     private readonly IWeighingDataService _dataService;
     private readonly DatabaseService? _dbService;
-    private ICameraService? _cameraService;
+    private PhotoCaptureService? _photoCapture;
 
     private WeighingRecord? _currentRecord;
-    private WeighingRecord? _lastCompletedRecord;
 
     public WeighingViewModel(ScaleManager scaleManager, IWeighingDataService dataService, DatabaseService? dbService = null)
     {
@@ -39,6 +38,7 @@ public partial class WeighingViewModel : ObservableObject
         _ = LoadActiveWeighingsAsync();
         _ = LoadDriversAsync();
         _ = InitializeScalesAsync();
+        _ = LoadStableWeightTimeoutAsync();
     }
 
     // ── Scale displays ─────────────────────────────────────
@@ -147,7 +147,94 @@ public partial class WeighingViewModel : ObservableObject
     [ObservableProperty] private bool _isConnected;
     [ObservableProperty] private bool _isStable;
     [ObservableProperty] private string _statusMessage = "Listo";
+    // El mensaje de estado se resalta (naranja) cuando es un aviso que el operador debe atender.
+    [ObservableProperty] private bool _isStatusWarning;
     [ObservableProperty] private bool _isWeighingIn;
+
+    partial void OnStatusMessageChanged(string value) => IsStatusWarning = false;
+
+    private void ShowWarning(string message)
+    {
+        StatusMessage = message;
+        IsStatusWarning = true;
+    }
+
+    // ── Peso estable ──────────────────────────────────────
+    // Entrada y salida solo registran un peso que la báscula informa como estable y reciente.
+    // Si no lo está al pulsar, se espera hasta el tiempo configurado (Configuración → Puesto).
+
+    public const string StableWeightTimeoutKey = "stable_weight_timeout_s";
+    public const int DefaultStableWeightTimeoutSeconds = 10;
+    public const int MaxStableWeightTimeoutSeconds = 120;
+
+    private int _stableWeightTimeoutSeconds = DefaultStableWeightTimeoutSeconds;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartWeighInCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CompleteWeighOutCommand))]
+    private bool _isWaitingForStableWeight;
+
+    private bool CanRegisterWeight() => !IsWaitingForStableWeight;
+
+    public void SetStableWeightTimeout(int seconds)
+        => _stableWeightTimeoutSeconds = Math.Clamp(seconds, 0, MaxStableWeightTimeoutSeconds);
+
+    private async Task LoadStableWeightTimeoutAsync()
+    {
+        if (_dbService is null) return;
+        try
+        {
+            SetStableWeightTimeout(await _dbService.GetIntAsync(StableWeightTimeoutKey, DefaultStableWeightTimeoutSeconds));
+        }
+        catch
+        {
+            // Sin acceso a la base se usa el valor por defecto.
+        }
+    }
+
+    /// <summary>
+    /// Devuelve el peso de la báscula en cuanto está estable, o null si no se estabiliza a tiempo o se desconecta.
+    /// En ese caso deja un aviso para el operador y no se debe registrar nada.
+    /// </summary>
+    private async Task<decimal?> WaitForStableWeightAsync(ScaleInstance scale)
+    {
+        if (scale.HasFreshStableWeight)
+            return scale.CurrentWeight;
+
+        var timeoutSeconds = _stableWeightTimeoutSeconds;
+        var timeout = TimeSpan.FromSeconds(timeoutSeconds);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        IsWaitingForStableWeight = true;
+        try
+        {
+            while (watch.Elapsed < timeout)
+            {
+                var remaining = (int)Math.Ceiling((timeout - watch.Elapsed).TotalSeconds);
+                ShowWarning($"Esperando peso estable en {scale.Name}… ({remaining} s). Mantenga el camión detenido.");
+
+                await Task.Delay(100);
+
+                if (!scale.IsConnected)
+                {
+                    ShowWarning($"No se registró el peso: la báscula {scale.Name} se desconectó.");
+                    return null;
+                }
+                if (scale.HasFreshStableWeight)
+                    return scale.CurrentWeight;
+            }
+        }
+        finally
+        {
+            IsWaitingForStableWeight = false;
+        }
+
+        ShowWarning(timeoutSeconds == 0
+            ? $"No se registró el peso: la báscula {scale.Name} no está estable. Espere a que el indicador se ponga verde y vuelva a intentar."
+            : $"No se registró el peso: la báscula {scale.Name} no se estabilizó en {timeoutSeconds} s. "
+              + "Verifique que el camión esté detenido y sin nadie sobre la plataforma, y vuelva a intentar.");
+        return null;
+    }
 
     // Los pesos llegan desde el hilo del puerto serie, que puede seguir activo mientras la app se cierra:
     // si ya no hay aplicación o está cerrándose, se ignora el evento en vez de fallar con un puntero nulo.
@@ -325,6 +412,12 @@ public partial class WeighingViewModel : ObservableObject
     public CameraViewModel? CameraVM { get; set; }
     public ControlsViewModel? ControlsVM { get; set; }
 
+    /// <summary>Barrera y semáforo automáticos (null = sin automatización).</summary>
+    public AccessAutomationViewModel? AccessAutomation { get; set; }
+
+    /// <summary>Módulos adicionales instalados (cámara, barrera, semáforo).</summary>
+    public ModulesViewModel? Modules { get; set; }
+
     // ── Display helpers ────────────────────────────────────
 
     [ObservableProperty] private string _lastReadingTime = "";
@@ -374,7 +467,7 @@ public partial class WeighingViewModel : ObservableObject
 
     // ── Weigh-in ───────────────────────────────────────────
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanRegisterWeight))]
     private async Task StartWeighInAsync()
     {
         if (string.IsNullOrWhiteSpace(LicensePlate))
@@ -390,7 +483,10 @@ public partial class WeighingViewModel : ObservableObject
             return;
         }
 
-        var grossWeight = scale.CurrentWeight;
+        var stableWeight = await WaitForStableWeightAsync(scale);
+        if (stableWeight is null)
+            return;
+        var grossWeight = stableWeight.Value;
 
         _exitCaptured = false;
         var currentExitScale = _scaleManager.GetByName(ExitScaleName);
@@ -422,13 +518,24 @@ public partial class WeighingViewModel : ObservableObject
         EntryWeightText = WeightFormat.FormatKg(grossWeight, scale.WeightDecimals);
         IsWeighingIn = true;
         StatusMessage = $"Pesada de entrada: {_currentRecord.TicketNumber}";
+
+        // El pesaje ya está guardado: recién ahora se da paso al vehículo
+        if (AccessAutomation != null)
+        {
+            await AccessAutomation.NotifyWeighingSavedAsync(WeighingStage.Entry, EntryScaleName);
+            if (AccessAutomation.State == AccessFlowState.Fault)
+                StatusMessage += $" · {AccessAutomation.StateText}";
+        }
+
         await LoadActiveWeighingsAsync();
         WeakReferenceMessenger.Default.Send(new WeighingDataChangedMessage());
+
+        _ = CaptureAndSavePhotosAsync(_currentRecord, PhotoStage.Entry);
     }
 
     // ── Weigh-out ──────────────────────────────────────────
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanRegisterWeight))]
     private async Task CompleteWeighOutAsync()
     {
         try
@@ -453,7 +560,10 @@ public partial class WeighingViewModel : ObservableObject
                 return;
             }
 
-            var tareWeight = scale.CurrentWeight;
+            var stableWeight = await WaitForStableWeightAsync(scale);
+            if (stableWeight is null)
+                return;
+            var tareWeight = stableWeight.Value;
 
             if (Math.Abs(record.GrossWeight - tareWeight) < 0.001m)
             {
@@ -473,14 +583,20 @@ public partial class WeighingViewModel : ObservableObject
 
             ExitWeightText = WeightFormat.FormatKg(tareWeight, scale.WeightDecimals);
             _exitCaptured = true;
-            _lastCompletedRecord = record;
 
             NewWeighing();
             StatusMessage = $"Pesaje completado: {record.TicketNumber}";
+
+            if (AccessAutomation != null)
+            {
+                await AccessAutomation.NotifyWeighingSavedAsync(WeighingStage.Exit, record.ExitScaleName ?? ExitScaleName);
+                if (AccessAutomation.State == AccessFlowState.Fault)
+                    StatusMessage += $" · {AccessAutomation.StateText}";
+            }
             await LoadActiveWeighingsAsync();
             WeakReferenceMessenger.Default.Send(new WeighingDataChangedMessage());
 
-            _ = CaptureAndSavePhotoWithTimeoutAsync(record, "exit");
+            _ = CaptureAndSavePhotosAsync(record, PhotoStage.Exit);
         }
         catch (Exception ex)
         {
@@ -503,62 +619,6 @@ public partial class WeighingViewModel : ObservableObject
             StatusMessage = "Pesaje cancelado";
             await LoadActiveWeighingsAsync();
         }
-    }
-
-    // ── Print ──────────────────────────────────────────────
-
-    [RelayCommand]
-    private async Task PrintPreviewAsync()
-    {
-        WeighingRecord record;
-
-        if (_currentRecord != null)
-        {
-            var full = await _dataService.GetByIdAsync(_currentRecord.Id);
-            if (full == null) return;
-            record = full;
-        }
-        else if (SelectedRecord != null)
-        {
-            var full = await _dataService.GetByIdAsync(SelectedRecord.Id);
-            if (full == null) return;
-            record = full;
-        }
-        else if (_lastCompletedRecord != null)
-        {
-            var full = await _dataService.GetByIdAsync(_lastCompletedRecord.Id);
-            if (full == null) return;
-            record = full;
-        }
-        else
-        {
-            record = new WeighingRecord
-            {
-                TicketNumber = "--- VISTA PREVIA ---",
-                WeighInTime = DateTime.Now,
-                LicensePlate = string.IsNullOrWhiteSpace(LicensePlate) ? "---" : LicensePlate.Trim().ToUpper(),
-                PlateCountry = string.IsNullOrWhiteSpace(PlateCountry) ? "CL" : PlateCountry,
-                OperatorName = string.IsNullOrWhiteSpace(OperatorName) ? "---" : OperatorName.Trim(),
-                DriverName = string.IsNullOrWhiteSpace(DriverName) ? "---" : DriverName.Trim(),
-                Product = SelectedProduct,
-                Company = SelectedCompany,
-                WeightDecimals = _currentRecord?.WeightDecimals ?? 0,
-                GrossWeight = _currentRecord?.GrossWeight ?? 0,
-                TareWeight = _currentRecord?.TareWeight ?? 0,
-                NetWeight = Math.Abs((_currentRecord?.GrossWeight ?? 0) - (_currentRecord?.TareWeight ?? 0)),
-                Status = WeighingStatus.Completed
-            };
-        }
-
-        var header = await LoadReceivingCompanyAsync();
-        var template = new TicketTemplate { Header = header };
-
-        var dlg = new PrintDialog();
-        if (dlg.ShowDialog() != true) return;
-
-        var printer = new WindowsPrinter(dlg.PrintQueue.Name);
-        var success = await printer.PrintAsync(record, template);
-        StatusMessage = success ? "Ticket enviado a impresora" : "Error al imprimir";
     }
 
     // ── Helpers ────────────────────────────────────────────
@@ -586,50 +646,50 @@ public partial class WeighingViewModel : ObservableObject
         StatusMessage = "Listo";
     }
 
-    public void SetCameraService(ICameraService cameraService)
+    public void SetPhotoSources(ICameraService? cameraService, IDvrService? dvrService)
     {
-        _cameraService = cameraService;
+        _photoCapture = new PhotoCaptureService(cameraService, dvrService);
     }
 
-    private async Task CaptureAndSavePhotoWithTimeoutAsync(WeighingRecord record, string suffix)
+    // Se ejecuta en segundo plano para no demorar al operador. Lo que falle se informa en la barra de estado
+    // y en el registro de errores (Configuración > Cámaras > Ver registro de errores); nunca se calla.
+    private async Task CaptureAndSavePhotosAsync(WeighingRecord record, PhotoStage stage)
     {
+        var stageName = stage == PhotoStage.Exit ? "salida" : "entrada";
         try
         {
-            if (_cameraService == null || !_cameraService.IsPreviewRunning) return;
+            if (_photoCapture == null) return;
 
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-            var captureTask = Task.Run(() => _cameraService.CaptureStillAsync(), cts.Token);
+            var when = stage == PhotoStage.Exit ? record.WeighOutTime ?? DateTime.Now : record.WeighInTime;
+            var result = await _photoCapture.CaptureAsync(record.TicketNumber, when, stage);
+            if (result.SourceCount == 0) return;   // sin cámara ni DVR conectados: no hay nada que fotografiar
 
-            var jpeg = await captureTask;
-            if (jpeg == null || jpeg.Length == 0) return;
+            if (result.SavedPaths.Count > 0)
+            {
+                var photos = PhotoList.Join(result.SavedPaths);
+                await _dataService.SetPhotosAsync(record.Id, stage == PhotoStage.Exit, photos);
+                if (stage == PhotoStage.Exit) record.PhotoPathExit = photos;
+                else record.PhotoPath = photos;
+                WeakReferenceMessenger.Default.Send(new WeighingDataChangedMessage());
+            }
 
-            var dir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "PesaControl", "Photos");
-            Directory.CreateDirectory(dir);
+            if (result.Errors.Count == 0) return;
 
-            var fileName = $"{record.TicketNumber}-{suffix}.jpg";
-            var filePath = Path.Combine(dir, fileName);
-            await File.WriteAllBytesAsync(filePath, jpeg);
+            foreach (var error in result.Errors)
+                AppLog.Error("Fotos", $"Ticket {record.TicketNumber}, {stageName}: {error}");
 
-            if (suffix == "exit")
-                record.PhotoPathExit = filePath;
-            else
-                record.PhotoPath = filePath;
-
-            await _dataService.UpdateAsync(record);
+            var saved = result.SavedPaths.Count;
+            var summary = saved == 0
+                ? $"Ticket {record.TicketNumber}: no se guardó ninguna foto de {stageName}. {result.Errors[0]}"
+                : $"Ticket {record.TicketNumber}: se guardaron {saved} de {result.SourceCount} fotos de {stageName}. {result.Errors[0]}";
+            if (result.Errors.Count > 1) summary += $" (y {result.Errors.Count - 1} más en el registro de errores)";
+            RunOnUi(() => StatusMessage = summary);
         }
-        catch (OperationCanceledException) { }
-        catch { }
-    }
-
-    private async Task<string> LoadReceivingCompanyAsync()
-    {
-        if (_dbService == null) return "PESACONTROL PRO";
-        using var ctx = _dbService.CreateContext();
-        var repo = new Repository<SystemConfig>(ctx);
-        var configs = await repo.GetAllAsync();
-        return configs.FirstOrDefault(c => c.Key == "receiving_company")?.Value ?? "PESACONTROL PRO";
+        catch (Exception ex)
+        {
+            AppLog.Error("Fotos", $"Ticket {record.TicketNumber}, {stageName}: no se pudieron asociar las fotos al pesaje", ex);
+            RunOnUi(() => StatusMessage = $"Ticket {record.TicketNumber}: error al guardar las fotos de {stageName}: {ex.Message}");
+        }
     }
 
     [RelayCommand]

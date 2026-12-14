@@ -3,4 +3,5 @@
   <Project Path="../PesaControl.data/PesaControl.Data.csproj" />
   <Project Path="PesaControl.UI.csproj" />
   <Project Path="../PesaControl.Provisioner/PesaControl.Provisioner.csproj" />
+  <Project Path="../PesaControl.Tests/PesaControl.Tests.csproj" />
 </Solution>

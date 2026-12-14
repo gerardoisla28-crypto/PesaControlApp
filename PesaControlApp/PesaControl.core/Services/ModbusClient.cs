@@ -51,6 +51,30 @@ public sealed class ModbusClient
         return resp is { Length: 5 } && resp.AsSpan().SequenceEqual(pdu);
     }
 
+    /// <summary>Lee bobinas (FC 01). Devuelve null si no hubo respuesta válida.</summary>
+    public async Task<bool[]?> ReadCoilsAsync(byte unit, ushort address, ushort count, CancellationToken ct)
+    {
+        var pdu = new byte[] { 0x01, (byte)(address >> 8), (byte)address, (byte)(count >> 8), (byte)count };
+        var resp = await ExchangeAsync(unit, pdu, ct);
+
+        var bytes = (count + 7) / 8;
+        if (resp is null || resp.Length < 2 + bytes || resp[0] != 0x01 || resp[1] != bytes)
+            return null;
+
+        var coils = new bool[count];
+        for (var i = 0; i < count; i++)
+            coils[i] = (resp[2 + i / 8] & (1 << (i % 8))) != 0;
+        return coils;
+    }
+
+    /// <summary>Escribe una bobina (FC 05). True si el equipo devolvió el eco esperado.</summary>
+    public async Task<bool> WriteSingleCoilAsync(byte unit, ushort address, bool value, CancellationToken ct)
+    {
+        var pdu = new byte[] { 0x05, (byte)(address >> 8), (byte)address, (byte)(value ? 0xFF : 0x00), 0x00 };
+        var resp = await ExchangeAsync(unit, pdu, ct);
+        return resp is { Length: 5 } && resp.AsSpan().SequenceEqual(pdu);
+    }
+
     /// <summary>Envía el PDU y devuelve el PDU de la respuesta (código de función + datos), o null.</summary>
     private async Task<byte[]?> ExchangeAsync(byte unit, byte[] pdu, CancellationToken ct)
     {
@@ -81,8 +105,8 @@ public sealed class ModbusClient
 
         int rest;
         if ((head[1] & 0x80) != 0) rest = 3;                 // código de excepción + CRC
-        else if (head[1] is 0x03 or 0x04) rest = -1;         // el tamaño lo da el siguiente byte
-        else rest = 6;                                       // eco de FC 06: dirección + valor + CRC
+        else if (head[1] is 0x01 or 0x02 or 0x03 or 0x04) rest = -1; // el tamaño lo da el siguiente byte
+        else rest = 6;                                       // eco de FC 05/06: dirección + valor + CRC
 
         byte[] tail;
         if (rest < 0)

@@ -55,6 +55,11 @@ namespace PesaControl
                     }
                 }
 
+                // Módulos adicionales (cámara, barrera, semáforo): se eligen una vez al instalar el puesto.
+                // Si se cierra sin guardar se asume todo instalado, como antes, y se volverá a preguntar.
+                if (!await database.HasModuleSelectionAsync())
+                    new ModulesWindow(database).ShowDialog();
+
                 var login = new UI.MainWindow(database, createdAdmin);
                 MainWindow = login;
                 ShutdownMode = ShutdownMode.OnLastWindowClose;

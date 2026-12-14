@@ -27,7 +27,8 @@ public partial class DashboardViewModel : ObservableObject
     public CatalogsViewModel? CatalogsVM { get; set; }
     public ReportesViewModel? ReportesVM { get; set; }
 
-    [ObservableProperty] private bool _isControlModuleEnabled = true;
+    /// <summary>Módulos adicionales instalados en este puesto.</summary>
+    public ModulesViewModel? Modules { get; set; }
 
     public DashboardViewModel(User currentUser)
     {
@@ -109,19 +110,5 @@ public partial class DashboardViewModel : ObservableObject
         if (!await CanLeaveCurrentAsync()) return;
         CurrentViewModel = ReportesVM;
         CurrentSection = "Reportes";
-    }
-
-    public async Task LoadModuleConfigAsync(DatabaseService dbService)
-    {
-        var ctx = dbService.CreateContext();
-        var repo = new Repository<SystemConfig>(ctx);
-        var configs = await repo.GetAllAsync();
-        var dict = configs.ToDictionary(c => c.Key, c => c.Value);
-
-        App.Current.Dispatcher.Invoke(() =>
-        {
-            IsControlModuleEnabled = dict.GetValueOrDefault("module_control_enabled", "true") == "true";
-            if (SettingsVM != null) SettingsVM.IsControlModuleEnabled = IsControlModuleEnabled;
-        });
     }
 }

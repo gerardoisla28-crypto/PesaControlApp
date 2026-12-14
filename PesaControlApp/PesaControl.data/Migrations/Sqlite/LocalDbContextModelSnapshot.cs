@@ -26,6 +26,9 @@ namespace PesaControl.Data.Migrations.Sqlite
                     b.Property<int>("BaudRate")
                         .HasColumnType("INTEGER");
 
+                    b.Property<ushort>("CloseCoilAddress")
+                        .HasColumnType("INTEGER");
+
                     b.Property<ushort>("CoilAddress")
                         .HasColumnType("INTEGER");
 
@@ -51,6 +54,9 @@ namespace PesaControl.Data.Migrations.Sqlite
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("PulseMs")
+                        .HasColumnType("INTEGER");
 
                     b.Property<byte>("SlaveId")
                         .HasColumnType("INTEGER");
@@ -425,6 +431,9 @@ namespace PesaControl.Data.Migrations.Sqlite
                         .HasMaxLength(15)
                         .HasColumnType("TEXT");
 
+                    b.Property<ushort>("GreenCoilAddress")
+                        .HasColumnType("INTEGER");
+
                     b.Property<ushort>("GreenValue")
                         .HasColumnType("INTEGER");
 
@@ -444,10 +453,20 @@ namespace PesaControl.Data.Migrations.Sqlite
                     b.Property<ushort>("OffValue")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("OutputMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Coils");
+
                     b.Property<string>("PortName")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
+
+                    b.Property<ushort>("RedCoilAddress")
+                        .HasColumnType("INTEGER");
 
                     b.Property<ushort>("RedValue")
                         .HasColumnType("INTEGER");

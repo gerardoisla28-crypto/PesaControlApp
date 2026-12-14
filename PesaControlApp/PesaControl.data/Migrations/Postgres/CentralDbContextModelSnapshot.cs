@@ -33,6 +33,9 @@ namespace PesaControl.Data.Migrations.Postgres
                     b.Property<int>("BaudRate")
                         .HasColumnType("integer");
 
+                    b.Property<int>("CloseCoilAddress")
+                        .HasColumnType("integer");
+
                     b.Property<int>("CoilAddress")
                         .HasColumnType("integer");
 
@@ -58,6 +61,9 @@ namespace PesaControl.Data.Migrations.Postgres
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<int>("PulseMs")
+                        .HasColumnType("integer");
 
                     b.Property<byte>("SlaveId")
                         .HasColumnType("smallint");
@@ -452,6 +458,9 @@ namespace PesaControl.Data.Migrations.Postgres
                         .HasMaxLength(15)
                         .HasColumnType("character varying(15)");
 
+                    b.Property<int>("GreenCoilAddress")
+                        .HasColumnType("integer");
+
                     b.Property<int>("GreenValue")
                         .HasColumnType("integer");
 
@@ -471,10 +480,20 @@ namespace PesaControl.Data.Migrations.Postgres
                     b.Property<int>("OffValue")
                         .HasColumnType("integer");
 
+                    b.Property<string>("OutputMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Coils");
+
                     b.Property<string>("PortName")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<int>("RedCoilAddress")
+                        .HasColumnType("integer");
 
                     b.Property<int>("RedValue")
                         .HasColumnType("integer");

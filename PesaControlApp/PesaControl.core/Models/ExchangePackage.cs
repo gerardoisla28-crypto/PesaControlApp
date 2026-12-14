@@ -52,7 +52,10 @@ public class ExchangeWeighing
     public decimal GrossWeight { get; set; }
     public int WeightDecimals { get; set; }
     public string? EntryScaleName { get; set; }
+    // Primera foto, para los puestos con una versión anterior que solo leen una.
     public string? PhotoFile { get; set; }
+    // Todas las fotos de la etapa (cámara y canales del DVR), por nombre de archivo dentro de photos/.
+    public List<string>? PhotoFiles { get; set; }
 
     // Salida
     public DateTime? WeighOutTime { get; set; }
@@ -61,6 +64,7 @@ public class ExchangeWeighing
     public string? ExitScaleName { get; set; }
     public bool IsExitWeightManual { get; set; }
     public string? PhotoFileExit { get; set; }
+    public List<string>? PhotoFilesExit { get; set; }
 
     // Datos del ticket
     public string LicensePlate { get; set; } = "";

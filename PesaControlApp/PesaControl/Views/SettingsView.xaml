@@ -375,6 +375,46 @@
                                 <TextBlock Text="{Binding StationCodeMessage}" Style="{StaticResource StatusMessage}" Margin="0,8,0,0" />
                             </StackPanel>
                         </Border>
+
+                        <!-- Módulos adicionales instalados en este puesto -->
+                        <Border Style="{StaticResource CardPanel}" Margin="0,10,0,0" DataContext="{Binding Modules}">
+                            <StackPanel>
+                                <TextBlock Text="Módulos instalados" Style="{StaticResource SectionTitle}" />
+                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,10"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Text="Marque los equipos adicionales que tiene este puesto. Lo que no esté marcado desaparece de Pesaje y de Configuración (pestañas Cámaras y Control) sin dejar espacios vacíos." />
+                                <CheckBox Content="Cámaras / DVR" IsChecked="{Binding EditCamera}" Margin="0,0,0,6" />
+                                <CheckBox Content="Barrera" IsChecked="{Binding EditBarrier}" Margin="0,0,0,6" />
+                                <CheckBox Content="Semáforo" IsChecked="{Binding EditTrafficLight}" Margin="0,0,0,10" />
+                                <Button Content="Guardar" Command="{Binding SaveModulesCommand}"
+                                        Style="{StaticResource SuccessButton}" HorizontalAlignment="Left" />
+                                <TextBlock Text="{Binding Message}" Style="{StaticResource StatusMessage}" Margin="0,8,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Tiempo de espera de peso estable -->
+                        <Border Style="{StaticResource CardPanel}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Peso estable" Style="{StaticResource SectionTitle}" />
+                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,10"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Text="Al marcar entrada o salida solo se registra un peso que la báscula informa como estable. Si no lo está al pulsar, se espera hasta este tiempo; si no se estabiliza, no se registra nada y se avisa al operador." />
+
+                                <Label Content="Tiempo máximo de espera (segundos, 0 a 120)" Style="{StaticResource FormLabel}" />
+                                <TextBox Text="{Binding StableWeightTimeoutText, UpdateSourceTrigger=PropertyChanged}"
+                                         MaxLength="3" Width="160" HorizontalAlignment="Left" />
+                                <TextBlock Text="{Binding StableWeightTimeoutError}" Foreground="{StaticResource AccentRedBrush}"
+                                           FontSize="12" TextWrapping="Wrap" MinHeight="16" Margin="2,3,0,6" />
+
+                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,10"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Text="Con 0 no se espera: el peso debe estar estable en el momento de pulsar." />
+
+                                <Button Content="Guardar" Command="{Binding SaveStableWeightTimeoutCommand}"
+                                        Style="{StaticResource SuccessButton}" HorizontalAlignment="Left" />
+                                <TextBlock Text="{Binding StableWeightTimeoutMessage}" Style="{StaticResource StatusMessage}" Margin="0,8,0,0" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -435,14 +475,61 @@
             </TabItem>
 
             <!-- TAB: Cámaras (antes una sección del menú, ahora solo para el administrador) -->
-            <TabItem Header="Cámaras">
+            <TabItem Header="Cámaras"
+                     Visibility="{Binding Modules.CameraEnabled, Converter={StaticResource BoolToVis}, FallbackValue=Visible}">
                 <ui:CameraView DataContext="{Binding CameraVM}" />
             </TabItem>
 
             <!-- TAB: Control de acceso (barrera y semáforo) -->
             <TabItem Header="Control"
-                     Visibility="{Binding IsControlModuleEnabled, Converter={StaticResource BoolToVis}}">
+                     Visibility="{Binding Modules.AccessEnabled, Converter={StaticResource BoolToVis}, FallbackValue=Visible}">
                 <ui:ControlsView DataContext="{Binding ControlsVM}" />
+            </TabItem>
+
+            <!-- TAB: Impresora de tickets (siempre la última: los índices de las demás pestañas no cambian) -->
+            <TabItem Header="Tickets">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,8,15,0">
+                        <Border Style="{StaticResource CardPanel}">
+                            <StackPanel>
+                                <TextBlock Text="Impresora de tickets" Style="{StaticResource SectionTitle}" />
+                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,10"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Text="Impresora donde sale el ticket que se elige en Registros (Imprimir ticket). Los pesajes nunca se imprimen solos. Si la impresora no está disponible, se abre el cuadro de impresión de Windows para elegir otra." />
+
+                                <Label Content="Impresora" Style="{StaticResource FormLabel}" />
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" MaxWidth="420" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox Grid.Column="0" ItemsSource="{Binding TicketPrinterNames}"
+                                              SelectedItem="{Binding SelectedTicketPrinter}" />
+                                    <Button Grid.Column="1" Content="Actualizar" Command="{Binding RefreshTicketPrintersCommand}"
+                                            Style="{StaticResource SmallButton}" Margin="8,0,0,0"
+                                            ToolTip="Vuelve a leer las impresoras instaladas en Windows" />
+                                </Grid>
+
+                                <Label Content="Tipo de impresora" Style="{StaticResource FormLabel}" />
+                                <ComboBox ItemsSource="{Binding TicketPrinterModeNames}"
+                                          SelectedItem="{Binding SelectedTicketPrinterModeName}"
+                                          MaxWidth="420" HorizontalAlignment="Left" MinWidth="300" Margin="0,0,0,6" />
+                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,12" FontSize="12"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Text="Térmica: envía el ticket directo a impresoras de 58/80 mm (Epson TM, Bixolon, Xprinter y compatibles) y corta el papel. Normal: para impresoras láser o de tinta." />
+
+                                <WrapPanel>
+                                    <Button Content="Guardar" Command="{Binding SaveTicketPrinterCommand}"
+                                            Style="{StaticResource SuccessButton}" Margin="0,0,8,0" />
+                                    <Button Content="Imprimir prueba" Command="{Binding TestTicketPrinterCommand}"
+                                            Style="{StaticResource PrimaryButton}" />
+                                </WrapPanel>
+                                <TextBlock Text="{Binding TicketPrinterMessage}" Style="{StaticResource StatusMessage}"
+                                           TextWrapping="Wrap" Margin="0,8,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
         </TabControl>
 

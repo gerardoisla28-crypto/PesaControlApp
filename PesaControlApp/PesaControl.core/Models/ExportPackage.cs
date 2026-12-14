@@ -25,8 +25,13 @@ public class ExportPackage
 
 public class PhotoEntry
 {
+    // Ruta relativa a la carpeta de fotos (p. ej. 2026/11/STGO-000123-entry-cam.jpg); en respaldos antiguos, solo el nombre.
     public string FileName { get; set; } = "";
     public string RelativePath { get; set; } = "";
+
+    // Dónde está el archivo en este equipo al crear el respaldo; no viaja en el respaldo.
+    [JsonIgnore]
+    public string SourcePath { get; set; } = "";
 }
 
 public class ImportResult

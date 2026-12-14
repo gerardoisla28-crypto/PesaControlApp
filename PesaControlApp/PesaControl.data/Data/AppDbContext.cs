@@ -169,6 +169,8 @@ public abstract class AppDbContext : DbContext
             entity.Property(e => e.PortName).HasMaxLength(20);
             entity.Property(e => e.IpAddress).HasMaxLength(50);
             entity.Property(e => e.ConnectionType).HasConversion<string>().HasMaxLength(15);
+            entity.Property(e => e.OutputMode).HasConversion<string>().HasMaxLength(10)
+                .HasDefaultValue(TrafficLightOutputMode.Coils);
         });
 
         modelBuilder.Entity<TicketTemplate>(entity =>
