@@ -98,6 +98,8 @@
         </Style>
     </UserControl.Resources>
 
+    <!-- En pantallas bajas (notebooks de 14 o 15") la cámara, la barrera y el semáforo no caben: la columna se desplaza. -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -432,4 +434,5 @@
             </StackPanel>
         </Border>
     </Grid>
+    </ScrollViewer>
 </UserControl>
