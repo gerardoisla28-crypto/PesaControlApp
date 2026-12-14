@@ -664,10 +664,10 @@
                                         <DataGridTextColumn Header="Descripción" Binding="{Binding Description}" Width="*" />
                                         <DataGridTextColumn Header="Límite (kg)" Binding="{Binding LimitKg}" Width="110" />
                                         <DataGridTextColumn Header="Tolerancia (kg)" Binding="{Binding ToleranceKg}" Width="120" />
-                                        <DataGridTemplateColumn Header="" Width="100" MinWidth="100">
+                                        <DataGridTemplateColumn Header="" Width="150" MinWidth="150">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
-                                                    <Button Content="✕ Quitar" ToolTip="Quitar grupo" Style="{StaticResource SmallDangerButton}" Padding="10,2" Margin="4,2" MinWidth="80"
+                                                    <Button Content="✕ Quitar" ToolTip="Quitar grupo" Style="{StaticResource SmallDangerButton}" Padding="8,2" Margin="0,2,12,2" HorizontalAlignment="Left"
                                                             Command="{Binding DataContext.RemoveGroupCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                             CommandParameter="{Binding}" />
                                                 </DataTemplate>
@@ -688,14 +688,14 @@
                                 <DataGrid ItemsSource="{Binding Rodados}" AutoGenerateColumns="False" CanUserAddRows="False"
                                           CanUserDeleteRows="False" HeadersVisibility="Column" MaxHeight="360">
                                     <DataGrid.Columns>
-                                        <DataGridTextColumn Header="Código MOP" Binding="{Binding Code}" Width="100" />
+                                        <DataGridTextColumn Header="Código MOP" Binding="{Binding Code}" Width="130" />
                                         <DataGridTextColumn Header="Nombre" Binding="{Binding Name}" Width="*" />
                                         <DataGridTextColumn Header="Conjuntos de ejes" Binding="{Binding Groups, UpdateSourceTrigger=PropertyChanged}" Width="170" />
                                         <DataGridTextColumn Header="Máximo legal" Binding="{Binding LegalMaxText}" IsReadOnly="True" Width="140" />
-                                        <DataGridTemplateColumn Header="" Width="100" MinWidth="100">
+                                        <DataGridTemplateColumn Header="" Width="150" MinWidth="150">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
-                                                    <Button Content="✕ Quitar" ToolTip="Quitar rodado" Style="{StaticResource SmallDangerButton}" Padding="10,2" Margin="4,2" MinWidth="80"
+                                                    <Button Content="✕ Quitar" ToolTip="Quitar rodado" Style="{StaticResource SmallDangerButton}" Padding="8,2" Margin="0,2,12,2" HorizontalAlignment="Left"
                                                             Command="{Binding DataContext.RemoveRodadoCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                             CommandParameter="{Binding}" />
                                                 </DataTemplate>
