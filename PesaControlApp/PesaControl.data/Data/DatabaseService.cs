@@ -28,6 +28,25 @@ public class DatabaseService
         await context.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
 
         await MigrateLegacyScaleConfigAsync(context);
+        await ProtectStoredSecretsAsync(context);
+    }
+
+    // Las contraseñas del DVR guardadas antes del cifrado siguen en texto plano hasta que se vuelven a guardar:
+    // marcarlas como modificadas hace que el conversor (SecretProtector) las cifre al instante.
+    private static async Task ProtectStoredSecretsAsync(AppDbContext context)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var plain = await context.DvrConfigs
+            .FromSqlRaw("SELECT * FROM \"DvrConfigs\" WHERE \"Password\" <> '' AND \"Password\" NOT LIKE 'dpapi:%'")
+            .ToListAsync();
+        if (plain.Count == 0)
+            return;
+
+        foreach (var dvr in plain)
+            context.Entry(dvr).Property(d => d.Password).IsModified = true;
+        await context.SaveChangesAsync();
     }
 
     public AppDbContext CreateContext() => new LocalDbContext(_databasePath);

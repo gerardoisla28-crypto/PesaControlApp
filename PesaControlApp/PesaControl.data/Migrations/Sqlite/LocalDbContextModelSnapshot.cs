@@ -218,7 +218,7 @@ namespace PesaControl.Data.Migrations.Sqlite
 
                     b.Property<string>("Password")
                         .IsRequired()
-                        .HasMaxLength(100)
+                        .HasMaxLength(1000)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("RtspPort")
