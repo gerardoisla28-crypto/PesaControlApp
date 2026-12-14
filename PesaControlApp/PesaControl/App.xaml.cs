@@ -32,10 +32,12 @@ namespace PesaControl
                 if (DemoDataSeeder.IsRequested())
                     await DemoDataSeeder.SeedAsync(database);
 
+                // Primer arranque: se crea el SuperAdmin, y desde él el Admin y los demás usuarios.
+                // Una base anterior que tiene usuarios pero ningún SuperAdmin lo pide una sola vez.
                 string? createdAdmin = null;
-                if (!await database.HasAdminAsync())
+                if (!await database.HasSuperAdminAsync())
                 {
-                    var setup = new InitialAdminWindow(database);
+                    var setup = new InitialAdminWindow(database, await database.HasAnyUserAsync());
                     if (setup.ShowDialog() != true || !setup.Completed)
                     {
                         Shutdown();

@@ -18,7 +18,7 @@ public partial class MainWindow : Window
 
         if (createdAdminUsername is not null)
         {
-            InfoText.Text = $"Admin creado. Inicie sesión con el usuario {createdAdminUsername}.";
+            InfoText.Text = $"Superadministrador creado. Inicie sesión con el usuario {createdAdminUsername} y cree al administrador en Usuarios.";
             InfoText.Visibility = Visibility.Visible;
             txtUser.Text = createdAdminUsername;
         }

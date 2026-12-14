@@ -12,11 +12,17 @@ public partial class InitialAdminWindow : Window
     public bool Completed { get; private set; }
     public string? CreatedUsername { get; private set; }
 
-    public InitialAdminWindow(DatabaseService database)
+    private const string Role = UserRoles.SuperAdmin;
+
+    /// <param name="existingUsers">La base ya tiene usuarios (de una versión anterior) pero ningún SuperAdmin.</param>
+    public InitialAdminWindow(DatabaseService database, bool existingUsers = false)
     {
         InitializeComponent();
         _database = database;
-        PasswordLabel.Text = $"Contraseña (mínimo {PasswordPolicy.MinLength(UserRoles.Admin)} caracteres) *";
+        PasswordLabel.Text = $"Contraseña (mínimo {PasswordPolicy.MinLength(Role)} caracteres) *";
+        if (existingUsers)
+            IntroText.Text = "Esta base de datos no tiene superadministrador. Créelo ahora (solo se pide una vez): " +
+                             "es la cuenta que configura el puesto y administra a los administradores. Los usuarios actuales se mantienen.";
 
         UsernameBox.TextChanged += (_, _) => UsernameError.Text = "";
         FullNameBox.TextChanged += (_, _) => FullNameError.Text = "";
@@ -34,8 +40,8 @@ public partial class InitialAdminWindow : Window
         FullNameError.Text = !FullNamePolicy.HasNameAndSurname(fullName) ? "Ingrese nombre y apellido."
             : !FullNamePolicy.HasOnlyValidChars(fullName) ? FullNamePolicy.DescribeInvalidChars()
             : FullNamePolicy.IsTooLong(fullName) ? FullNamePolicy.DescribeTooLong() : "";
-        PasswordError.Text = PasswordPolicy.IsValid(UserRoles.Admin, PasswordBox.Password)
-            ? "" : PasswordPolicy.Describe(UserRoles.Admin);
+        PasswordError.Text = PasswordPolicy.IsValid(Role, PasswordBox.Password)
+            ? "" : PasswordPolicy.Describe(Role);
         ConfirmPasswordError.Text = PasswordBox.Password == ConfirmPasswordBox.Password
             ? "" : "Las contraseñas no coinciden.";
 
@@ -52,7 +58,7 @@ public partial class InitialAdminWindow : Window
 
         try
         {
-            await _database.CreateInitialAdminAsync(username, PasswordBox.Password, fullName);
+            await _database.ProvisionSuperAdminAsync(username, PasswordBox.Password, fullName);
             Completed = true;
             CreatedUsername = username;
             DialogResult = true;

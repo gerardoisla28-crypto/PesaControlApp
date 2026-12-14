@@ -294,6 +294,31 @@ public class DatabaseService
         await context.SaveChangesAsync();
     }
 
+    public async Task<bool> HasSuperAdminAsync()
+    {
+        await using var context = CreateContext();
+        return await context.Users.AnyAsync(u => u.Role == UserRoles.SuperAdmin);
+    }
+
+    public async Task<bool> HasAnyUserAsync()
+    {
+        await using var context = CreateContext();
+        return await context.Users.AnyAsync();
+    }
+
+    /// <summary>
+    /// True si el usuario es el único SuperAdmin activo: quitarle el rol, desactivarlo o borrarlo dejaría
+    /// el sistema sin nadie que pueda configurarlo.
+    /// </summary>
+    public async Task<bool> IsLastActiveSuperAdminAsync(int userId)
+    {
+        await using var context = CreateContext();
+        var user = await context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+        if (user is null || user.Role != UserRoles.SuperAdmin || !user.IsActive)
+            return false;
+        return !await context.Users.AnyAsync(u => u.Id != userId && u.Role == UserRoles.SuperAdmin && u.IsActive);
+    }
+
     public async Task<bool> HasAdminAsync()
     {
         await using var context = CreateContext();
