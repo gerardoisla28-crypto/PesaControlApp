@@ -637,7 +637,7 @@
                                            Foreground="{StaticResource TextSecondaryBrush}"
                                            Text="Al activarlo, en Pesaje se elige la clasificación MOP del camión y la app compara el peso total con su máximo legal: el menor entre la suma de los máximos de sus conjuntos de ejes y el peso total máximo. Con una báscula de plataforma completa no se pesa cada eje por separado. Si se excede, el pesaje se guarda igual y queda marcado como fuera de norma con los kilos de exceso." />
                                 <TextBlock TextWrapping="Wrap" Margin="0,0,0,10" Foreground="{StaticResource AccentOrangeBrush}"
-                                           Text="Los valores de fábrica son de referencia. Confírmelos con el texto vigente del D.S. MOP N° 158 de 1980 (Dirección de Vialidad) antes de usarlos para fiscalizar." />
+                                           Text="Los límites de fábrica son los de la Tabla I del D.S. MOP N° 158 de 1980 (Manual de Autorizaciones para Transportes Especiales de Vialidad, 2018). El total es 45.000 kg; un tracto con semirremolque de eje trasero simple o doble y menos de 15 m entre ejes extremos tiene 42.000 kg (13 a 15 m) o 39.000 kg (menos de 13 m). Revise si hubo modificaciones posteriores." />
                                 <CheckBox Content="Activar el control por eje en Pesaje" IsChecked="{Binding Enabled}" Margin="0,0,0,10" />
                                 <WrapPanel>
                                     <StackPanel Margin="0,0,12,0">

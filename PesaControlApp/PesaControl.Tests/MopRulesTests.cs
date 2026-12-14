@@ -36,10 +36,10 @@ public class MopRulesTests : IDisposable
     [Fact]
     public void Una_sigla_desconocida_deja_el_calculo_incompleto()
     {
-        var limit = MopCalculator.Evaluate(MopSettings.CreateDefault(), "RS 3RS");
+        var limit = MopCalculator.Evaluate(MopSettings.CreateDefault(), "RS 9XX");
 
         Assert.False(limit.IsComplete);
-        Assert.Equal(["3RS"], limit.UnknownCodes);
+        Assert.Equal(["9XX"], limit.UnknownCodes);
         Assert.Equal(7_000m, limit.LegalMaxKg);
     }
 
@@ -68,14 +68,14 @@ public class MopRulesTests : IDisposable
 
         initial.Enabled = true;
         initial.MaxGrossKg = 44_000m;
-        initial.Groups.Add(new AxleGroupRule { Code = "3RS", Description = "Trídem rueda simple", LimitKg = 19_000m });
-        initial.Rodados = [new RodadoConfig { Code = "999", Name = "Prueba", Groups = "RS 3RS" }];
+        initial.Groups.Add(new AxleGroupRule { Code = "5RD", Description = "Prueba", LimitKg = 19_000m });
+        initial.Rodados = [new RodadoConfig { Code = "999", Name = "Prueba", Groups = "RS 5RD" }];
         await db.SaveMopSettingsAsync(initial);
 
         var loaded = await db.GetMopSettingsAsync();
         Assert.True(loaded.Enabled);
         Assert.Equal(44_000m, loaded.MaxGrossKg);
-        Assert.Equal(6, loaded.Groups.Count);
+        Assert.Equal(MopSettings.CreateDefault().Groups.Count + 1, loaded.Groups.Count);
         Assert.Equal("RS", loaded.Groups[0].Code);   // conserva el orden
         Assert.Single(loaded.Rodados);
         Assert.Equal(26_000m, MopCalculator.Evaluate(loaded, loaded.Rodados[0].Groups).LegalMaxKg);

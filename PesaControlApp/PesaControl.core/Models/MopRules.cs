@@ -25,8 +25,10 @@ public sealed class RodadoConfig
 }
 
 /// <summary>
-/// Reglas de peso por eje del puesto (D.S. MOP 158/1980 de Chile). Las cifras de fábrica son de referencia
-/// y deben confirmarse con el texto vigente del decreto antes de usarlas para fiscalizar.
+/// Reglas de peso por eje del puesto (D.S. MOP 158/1980 de Chile). Las cifras de fábrica son las de la Tabla I
+/// del decreto según el Manual de Autorizaciones para Transportes Especiales de Vialidad (v2018). El peso total
+/// máximo es 45 t; un semirremolque de eje trasero simple o doble con menos de 15 m entre ejes extremos tiene
+/// 39 t (menos de 13 m) o 42 t (13 a 15 m): ese caso se ajusta con el tope del rodado.
 /// </summary>
 public sealed class MopSettings
 {
@@ -47,7 +49,11 @@ public sealed class MopSettings
             new() { Code = "RD", Description = "Eje simple, rueda doble", LimitKg = 11_000m },
             new() { Code = "2RS", Description = "Eje doble (tándem), rueda simple", LimitKg = 14_000m },
             new() { Code = "2RD", Description = "Eje doble (tándem), rueda doble", LimitKg = 18_000m },
+            new() { Code = "2RM", Description = "Eje doble, un eje rueda doble y otro simple", LimitKg = 16_000m },
+            new() { Code = "3RS", Description = "Eje triple (trídem), rueda simple", LimitKg = 19_000m },
+            new() { Code = "3RM", Description = "Eje triple, dos ejes rueda doble y uno simple", LimitKg = 23_000m },
             new() { Code = "3RD", Description = "Eje triple (trídem), rueda doble", LimitKg = 25_000m },
+            new() { Code = "4RD", Description = "Eje cuádruple, rueda doble", LimitKg = 29_000m },
         ],
         // Algunas clases de la clasificación MOP, leídas de sus diagramas: verificar antes de fiscalizar.
         Rodados =
