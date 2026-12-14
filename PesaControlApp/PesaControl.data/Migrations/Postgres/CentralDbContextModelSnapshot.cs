@@ -233,8 +233,8 @@ namespace PesaControl.Data.Migrations.Postgres
 
                     b.Property<string>("Password")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<int>("RtspPort")
                         .ValueGeneratedOnAdd()

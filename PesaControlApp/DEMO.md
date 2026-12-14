@@ -20,6 +20,7 @@ Usuarios de la base de demostración (no sirven en una instalación real):
 
 | Usuario    | Rol      | Contraseña            |
 |------------|----------|-----------------------|
+| `superadmin` | SuperAdmin | `SuperDemo2026-Chile` |
 | `admin`    | Admin    | `AdminDemo2026-Chile` |
 | `operador` | Operador | `OperadorDemo2026`    |
 | `operadora` | Operador | `OperadoraDemo2026`   |

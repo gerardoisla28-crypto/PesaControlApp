@@ -507,9 +507,32 @@ public partial class ControlsViewModel : ObservableObject, IUnsavedChanges
         });
     }
 
+    // async void por ser un manejador de eventos: cualquier excepción que escape cerraría la aplicación,
+    // así que todo va dentro de try/catch y, si algo falla, el semáforo queda en rojo (estado seguro).
     private async void OnBarrierPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        switch (e.PropertyName)
+        try
+        {
+            await HandleBarrierPropertyChangedAsync(e.PropertyName);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Barrera y semáforo", $"Fallo al reaccionar al cambio de {e.PropertyName}", ex);
+            StatusMessage = $"Error con la barrera o el semáforo: {ex.Message}";
+            try
+            {
+                await TrafficLightVM.SetColorSafeAsync(TrafficLightColor.Red);
+            }
+            catch (Exception redError)
+            {
+                AppLog.Error("Barrera y semáforo", "No se pudo poner el semáforo en rojo", redError);
+            }
+        }
+    }
+
+    private async Task HandleBarrierPropertyChangedAsync(string? propertyName)
+    {
+        switch (propertyName)
         {
             case nameof(BarrierViewModel.IsConnected):
                 IsConnected = BarrierVM.IsConnected;

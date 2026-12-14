@@ -223,6 +223,13 @@ public partial class UsersViewModel : ObservableObject, IUnsavedChanges
                     StatusMessage = "No tiene permisos para administrar este usuario";
                     return;
                 }
+                // Nunca dejar el sistema sin un SuperAdmin activo.
+                if ((EditRole != UserRoles.SuperAdmin || !EditIsActive)
+                    && await _db.IsLastActiveSuperAdminAsync(SelectedUser.Id))
+                {
+                    StatusMessage = "Es el único superadministrador activo: no se le puede quitar el rol ni desactivar. Cree antes otro superadministrador.";
+                    return;
+                }
                 if (usernameChanged)
                 {
                     var taken = await repo.FindAsync(u => u.Username == EditUsername && u.Id != SelectedUser.Id);
@@ -308,6 +315,12 @@ public partial class UsersViewModel : ObservableObject, IUnsavedChanges
         if (!UserRoles.CanManageRole(_currentUser.Role, SelectedUser.Role))
         {
             StatusMessage = "No tiene permisos para eliminar este usuario";
+            return;
+        }
+
+        if (await _db.IsLastActiveSuperAdminAsync(SelectedUser.Id))
+        {
+            StatusMessage = "Es el único superadministrador activo: no se puede eliminar. Cree antes otro superadministrador.";
             return;
         }
 

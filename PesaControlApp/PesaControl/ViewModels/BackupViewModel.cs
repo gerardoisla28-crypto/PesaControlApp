@@ -3,6 +3,7 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
+using PesaControl.Core.Models;
 using PesaControl.Data.Services;
 
 namespace PesaControl.UI.ViewModels;
@@ -10,6 +11,7 @@ namespace PesaControl.UI.ViewModels;
 public partial class BackupViewModel : ObservableObject
 {
     private readonly ExportImportService _exportImport;
+    private readonly User? _currentUser;
 
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _statusMessage = "";
@@ -18,9 +20,10 @@ public partial class BackupViewModel : ObservableObject
 
     public ObservableCollection<BackupEntry> RecentBackups { get; } = [];
 
-    public BackupViewModel(ExportImportService exportImport)
+    public BackupViewModel(ExportImportService exportImport, User? currentUser = null)
     {
         _exportImport = exportImport;
+        _currentUser = currentUser;
         RefreshRecentBackups();
     }
 
@@ -78,6 +81,14 @@ public partial class BackupViewModel : ObservableObject
     [RelayCommand]
     private async Task ImportAsync()
     {
+        // La restauración reemplaza todos los datos, usuarios incluidos: solo el SuperAdmin puede hacerla,
+        // aunque se llegue aquí por un camino distinto de la pantalla de Configuración.
+        if (_currentUser is null || !UserRoles.CanConfigureSystem(_currentUser.Role))
+        {
+            StatusMessage = "Solo el superadministrador puede restaurar un respaldo.";
+            return;
+        }
+
         var dialog = new OpenFileDialog
         {
             Title = "Importar respaldo de datos",

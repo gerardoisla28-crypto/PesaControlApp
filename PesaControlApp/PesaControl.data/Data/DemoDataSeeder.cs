@@ -14,6 +14,8 @@ public static class DemoDataSeeder
     public const string EnableEnvironmentVariable = "PESACONTROL_DEMO";
 
     // Credenciales de la base de demostración. No sirven en una instalación real.
+    public const string SuperAdminUser = "superadmin";
+    public const string SuperAdminPassword = "SuperDemo2026-Chile";
     public const string AdminUser = "admin";
     public const string AdminPassword = "AdminDemo2026-Chile";
     public const string OperatorUser = "operador";
@@ -56,6 +58,7 @@ public static class DemoDataSeeder
         var hasher = new Argon2idPasswordHasher();
         var users = new[]
         {
+            (SuperAdminUser, SuperAdminPassword, "Soporte Demo", UserRoles.SuperAdmin),
             (AdminUser, AdminPassword, "Administrador Demo", UserRoles.Admin),
             (OperatorUser, OperatorPassword, "Carlos Muñoz", UserRoles.Operator),
             (SecondOperatorUser, SecondOperatorPassword, "María González", UserRoles.Operator),

@@ -16,8 +16,8 @@
         </Style>
     </Window.Resources>
     <StackPanel Margin="28">
-        <TextBlock Text="Crear usuario administrador" FontSize="20" FontWeight="Bold" Margin="0,0,0,8" />
-        <TextBlock Text="Esta cuenta administrará los usuarios." TextWrapping="Wrap" Margin="0,0,0,16"
+        <TextBlock Text="Crear superadministrador" FontSize="20" FontWeight="Bold" Margin="0,0,0,8" />
+        <TextBlock x:Name="IntroText" Text="Esta cuenta configura el puesto (báscula, cámaras, barrera, respaldos) y crea al administrador y a los demás usuarios. Guarde la contraseña en un lugar seguro: no hay contraseña de fábrica." TextWrapping="Wrap" Margin="0,0,0,16"
                    Foreground="{StaticResource TextSecondaryBrush}" />
 
         <TextBlock Text="Nombre y apellido *" Margin="0,0,0,4" />

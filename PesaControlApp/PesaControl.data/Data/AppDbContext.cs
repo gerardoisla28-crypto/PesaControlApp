@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PesaControl.Core.Models;
+using PesaControl.Data.Security;
 
 namespace PesaControl.Data.Data;
 
@@ -147,7 +148,9 @@ public abstract class AppDbContext : DbContext
             entity.Property(e => e.HttpPort).HasDefaultValue(80);
             entity.Property(e => e.RtspPort).HasDefaultValue(554);
             entity.Property(e => e.Username).HasMaxLength(50).IsRequired();
-            entity.Property(e => e.Password).HasMaxLength(100);
+            // Cifrada con DPAPI al guardar (ver SecretProtector); el texto cifrado ocupa más que la contraseña.
+            entity.Property(e => e.Password).HasMaxLength(1000)
+                .HasConversion(v => SecretProtector.Protect(v), v => SecretProtector.Unprotect(v));
             entity.Property(e => e.MaxChannels).HasDefaultValue(4);
         });
 

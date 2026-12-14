@@ -77,7 +77,7 @@ public class DahuaDvrService : IDvrService, IDisposable
         if (_config == null)
             throw new InvalidOperationException("DVR no conectado");
 
-        var path = $"/cgi-bin/snapshot.cgi?chn={channel}&u={_config.Username}&p={_config.Password}";
+        var path = $"/cgi-bin/snapshot.cgi?chn={channel}";
         return await _http.GetBytesAsync(path);
     }
 

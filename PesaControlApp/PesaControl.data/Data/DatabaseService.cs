@@ -28,6 +28,25 @@ public class DatabaseService
         await context.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
 
         await MigrateLegacyScaleConfigAsync(context);
+        await ProtectStoredSecretsAsync(context);
+    }
+
+    // Las contraseñas del DVR guardadas antes del cifrado siguen en texto plano hasta que se vuelven a guardar:
+    // marcarlas como modificadas hace que el conversor (SecretProtector) las cifre al instante.
+    private static async Task ProtectStoredSecretsAsync(AppDbContext context)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var plain = await context.DvrConfigs
+            .FromSqlRaw("SELECT * FROM \"DvrConfigs\" WHERE \"Password\" <> '' AND \"Password\" NOT LIKE 'dpapi:%'")
+            .ToListAsync();
+        if (plain.Count == 0)
+            return;
+
+        foreach (var dvr in plain)
+            context.Entry(dvr).Property(d => d.Password).IsModified = true;
+        await context.SaveChangesAsync();
     }
 
     public AppDbContext CreateContext() => new LocalDbContext(_databasePath);
@@ -273,6 +292,31 @@ public class DatabaseService
         if (row is null) context.SystemConfigs.Add(new SystemConfig { Key = key, Value = text });
         else row.Value = text;
         await context.SaveChangesAsync();
+    }
+
+    public async Task<bool> HasSuperAdminAsync()
+    {
+        await using var context = CreateContext();
+        return await context.Users.AnyAsync(u => u.Role == UserRoles.SuperAdmin);
+    }
+
+    public async Task<bool> HasAnyUserAsync()
+    {
+        await using var context = CreateContext();
+        return await context.Users.AnyAsync();
+    }
+
+    /// <summary>
+    /// True si el usuario es el único SuperAdmin activo: quitarle el rol, desactivarlo o borrarlo dejaría
+    /// el sistema sin nadie que pueda configurarlo.
+    /// </summary>
+    public async Task<bool> IsLastActiveSuperAdminAsync(int userId)
+    {
+        await using var context = CreateContext();
+        var user = await context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+        if (user is null || user.Role != UserRoles.SuperAdmin || !user.IsActive)
+            return false;
+        return !await context.Users.AnyAsync(u => u.Id != userId && u.Role == UserRoles.SuperAdmin && u.IsActive);
     }
 
     public async Task<bool> HasAdminAsync()

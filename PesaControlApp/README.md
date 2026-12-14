@@ -29,7 +29,7 @@ dotnet build ./PesaControl/PesaControl.slnx
 dotnet run --project ./PesaControl/PesaControl.UI.csproj
 ```
 
-En el primer arranque la app pide el código de puesto (1 a 4 caracteres) y crea el usuario administrador. Como alternativa, el SuperAdmin inicial se puede crear por consola:
+En el primer arranque la app crea el SuperAdmin (contraseña propia de al menos 14 caracteres; no hay contraseña de fábrica) y pide el código de puesto (1 a 4 caracteres). Desde el SuperAdmin se crean el Admin y los demás usuarios en Usuarios. Una base anterior que tiene usuarios pero ningún SuperAdmin lo pide una sola vez al arrancar. No se puede quitar el rol, desactivar ni eliminar al último SuperAdmin activo. Como alternativa, el SuperAdmin inicial se puede crear por consola:
 
 ```powershell
 dotnet run --project ./PesaControl.Provisioner

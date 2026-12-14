@@ -43,6 +43,14 @@ public class ExportImportService
             await writer.WriteAsync(json);
         }
 
+        // Suma de control del export.json tal como se escribió: al restaurar se comprueba antes de tocar la base.
+        var checksumEntry = archive.CreateEntry(ChecksumEntryName, CompressionLevel.Optimal);
+        await using (var checksumStream = checksumEntry.Open())
+        await using (var checksumWriter = new StreamWriter(checksumStream, new UTF8Encoding(false)))
+        {
+            await checksumWriter.WriteAsync(ComputeSha256(json));
+        }
+
         int photoIndex = 0;
         int totalPhotos = package.Photos.Count;
         foreach (var photo in package.Photos)
@@ -103,16 +111,23 @@ public class ExportImportService
             {
                 var jsonEntry = archive.GetEntry("export.json")
                     ?? throw new InvalidDataException("export.json no encontrado en el archivo de respaldo");
+                if (jsonEntry.Length > MaxBackupJsonBytes)
+                    throw new InvalidDataException("El archivo de respaldo es demasiado grande.");
 
+                string json;
                 await using (var jsonStream = jsonEntry.Open())
                 using (var reader = new StreamReader(jsonStream, Encoding.UTF8))
                 {
-                    var json = await reader.ReadToEndAsync();
-                    package = JsonSerializer.Deserialize<ExportPackage>(json, JsonOptions);
+                    json = await reader.ReadToEndAsync();
                 }
 
+                package = JsonSerializer.Deserialize<ExportPackage>(json, JsonOptions);
                 if (package == null)
                     throw new InvalidDataException("El archivo de respaldo contiene datos inválidos");
+
+                // Antes de borrar nada se comprueba que el respaldo no esté dañado ni modificado.
+                if (!await HasValidChecksumAsync(archive, json, package))
+                    throw new InvalidDataException("El respaldo está dañado o fue modificado (la suma de control no coincide). No se restauró nada.");
 
                 foreach (var entry in archive.Entries)
                 {
@@ -120,7 +135,7 @@ public class ExportImportService
                     {
                         // La ruta dentro del zip se valida: un respaldo alterado no puede escribir fuera de la carpeta de fotos.
                         var relative = PhotoStorage.NormalizeRelative(entry.FullName["photos/".Length..]);
-                        if (relative is null) continue;
+                        if (relative is null || entry.Length > MaxBackupPhotoBytes) continue;
                         await using var entryStream = entry.Open();
                         using var ms = new MemoryStream();
                         await entryStream.CopyToAsync(ms);
@@ -383,6 +398,34 @@ public class ExportImportService
         {
             clearAction(item);
         }
+    }
+
+    private const string ChecksumEntryName = "export.sha256";
+    private const long MaxBackupJsonBytes = 500L * 1024 * 1024;
+    private const long MaxBackupPhotoBytes = 50L * 1024 * 1024;
+
+    /// <summary>
+    /// Respaldos nuevos: export.sha256 guarda la suma del export.json exacto. Respaldos anteriores: la suma va dentro
+    /// del paquete y se calculó con el campo Checksum vacío, así que se vuelve a serializar igual para compararla.
+    /// </summary>
+    private static async Task<bool> HasValidChecksumAsync(ZipArchive archive, string json, ExportPackage package)
+    {
+        var checksumEntry = archive.GetEntry(ChecksumEntryName);
+        if (checksumEntry is not null)
+        {
+            if (checksumEntry.Length > 1024) return false;
+            await using var stream = checksumEntry.Open();
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            var expected = (await reader.ReadToEndAsync()).Trim();
+            return string.Equals(expected, ComputeSha256(json), StringComparison.OrdinalIgnoreCase);
+        }
+
+        var embedded = package.Checksum;
+        if (string.IsNullOrWhiteSpace(embedded)) return false;
+        package.Checksum = "";
+        var recomputed = ComputeSha256(JsonSerializer.Serialize(package, JsonOptions));
+        package.Checksum = embedded;
+        return string.Equals(embedded, recomputed, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string ComputeSha256(string json)
