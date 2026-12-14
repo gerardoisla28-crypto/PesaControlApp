@@ -32,6 +32,16 @@ public class ScaleConfig
     [NotMapped]
     public ProtocolOptions? Options { get; set; }
 
+    /// <summary>
+    /// Estabilidad calculada por la app, además de la que informa el visor: el peso no debe variar más de
+    /// <see cref="StabilityToleranceKg"/> durante <see cref="StabilitySeconds"/>. Se guarda en SystemConfigs
+    /// (clave scale_stability_{Id}). Sirve para visores que dicen "estable" siempre (Modbus sin registro de estado).
+    /// </summary>
+    [NotMapped]
+    public decimal StabilityToleranceKg { get; set; } = StabilityDefaults.ToleranceKg;
+    [NotMapped]
+    public decimal StabilitySeconds { get; set; } = StabilityDefaults.Seconds;
+
     public CommunicationConfig ToCommunicationConfig() => new()
     {
         Type = ProtocolType,
@@ -45,6 +55,32 @@ public class ScaleConfig
         SlaveId = SlaveId,
         RegisterAddress = RegisterAddress,
         ReadIntervalMs = ReadIntervalMs,
-        Options = Options
+        Options = Options,
+        StabilityToleranceKg = StabilityToleranceKg,
+        StabilitySeconds = StabilitySeconds
     };
+}
+
+/// <summary>Valores por defecto y límites de la estabilidad calculada por la app.</summary>
+public static class StabilityDefaults
+{
+    public const decimal ToleranceKg = 10m;
+    public const decimal Seconds = 1m;
+    public const decimal MaxToleranceKg = 1000m;
+    public const decimal MaxSeconds = 10m;
+
+    public static string Format(decimal toleranceKg, decimal seconds)
+        => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{toleranceKg};{seconds}");
+
+    /// <summary>Lee "tolerancia;segundos". Si el texto no es válido devuelve los valores por defecto.</summary>
+    public static (decimal ToleranceKg, decimal Seconds) Parse(string? text)
+    {
+        var parts = (text ?? "").Split(';');
+        if (parts.Length == 2
+            && decimal.TryParse(parts[0], System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var tol)
+            && decimal.TryParse(parts[1], System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var secs)
+            && tol is >= 0 and <= MaxToleranceKg && secs is >= 0 and <= MaxSeconds)
+            return (tol, secs);
+        return (ToleranceKg, Seconds);
+    }
 }

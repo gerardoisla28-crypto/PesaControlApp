@@ -251,6 +251,10 @@ public partial class WeighingExchangeService
             OperatorName = i.OperatorName,
             DriverName = i.DriverName,
             Notes = i.Notes,
+            MopCode = i.MopCode,
+            AxleGroups = i.AxleGroups,
+            LegalMaxKg = i.LegalMaxKg,
+            OverweightKg = i.OverweightKg,
             CompanyId = companyId,
             ProductId = productId
         };
@@ -317,6 +321,11 @@ public partial class WeighingExchangeService
                 local.WeighOutTime = i.WeighOutTime; local.TareWeight = i.TareWeight; local.NetWeight = i.NetWeight;
                 local.ExitScaleName = i.ExitScaleName; local.IsExitWeightManual = i.IsExitWeightManual;
                 local.WeightDecimals = Math.Max(local.WeightDecimals, i.WeightDecimals);
+                if (i.LegalMaxKg is not null)
+                {
+                    local.MopCode = i.MopCode; local.AxleGroups = i.AxleGroups;
+                    local.LegalMaxKg = i.LegalMaxKg; local.OverweightKg = i.OverweightKg;
+                }
                 changed = true;
             }
             else

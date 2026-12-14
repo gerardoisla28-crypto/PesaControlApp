@@ -73,6 +73,12 @@ public class ExchangeWeighing
     public string DriverName { get; set; } = "";
     public string Notes { get; set; } = "";
 
+    // Control por eje (D.S. MOP 158); ausente en paquetes de versiones anteriores.
+    public string? MopCode { get; set; }
+    public string? AxleGroups { get; set; }
+    public decimal? LegalMaxKg { get; set; }
+    public decimal? OverweightKg { get; set; }
+
     // Referencias por datos, no por Id
     public string? ProductName { get; set; }
     public string? CompanyRut { get; set; }

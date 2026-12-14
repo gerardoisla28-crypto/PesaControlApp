@@ -16,6 +16,12 @@ public partial class SettingsView : UserControl
         Loaded += (_, _) => _currentTab = SettingsTabs.SelectedIndex;
     }
 
+    // La lectura en vivo baja sola a la última trama (para leer con calma está la casilla Pausar).
+    private void MonitorText_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (sender is TextBox box) box.ScrollToEnd();
+    }
+
     // Si la pestaña que se deja tiene cambios sin guardar, se vuelve a ella y se pregunta antes de cambiar.
     private void SettingsTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {

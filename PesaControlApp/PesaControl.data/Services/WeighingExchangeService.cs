@@ -132,6 +132,10 @@ public partial class WeighingExchangeService
         OperatorName = r.OperatorName,
         DriverName = r.DriverName,
         Notes = r.Notes,
+        MopCode = r.MopCode,
+        AxleGroups = r.AxleGroups,
+        LegalMaxKg = r.LegalMaxKg,
+        OverweightKg = r.OverweightKg,
         ProductName = r.Product?.Name,
         CompanyRut = r.Company?.RUT,
         CompanyName = r.Company?.Name

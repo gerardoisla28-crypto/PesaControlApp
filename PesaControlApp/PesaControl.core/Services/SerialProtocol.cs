@@ -4,7 +4,7 @@ using PesaControl.Core.Models;
 
 namespace PesaControl.Core.Services;
 
-public class SerialProtocol : IWeighingProtocol, IDisposable
+public class SerialProtocol : IWeighingProtocol, IRawTrafficSource, IDisposable
 {
     private SerialPort? _port;
     private CommunicationConfig? _config;
@@ -18,6 +18,7 @@ public class SerialProtocol : IWeighingProtocol, IDisposable
     public event EventHandler<WeightReading>? WeightChanged;
     public event EventHandler<bool>? ConnectionStatusChanged;
     public event EventHandler<string>? ErrorOccurred;
+    public event EventHandler<RawTraffic>? RawTraffic;
 
     public async Task ConnectAsync(CommunicationConfig config)
     {
@@ -88,6 +89,7 @@ public class SerialProtocol : IWeighingProtocol, IDisposable
             foreach (var cmd in _weightCommands)
             {
                 _port.Write(cmd, 0, cmd.Length);
+                RawTraffic?.Invoke(this, Services.RawTraffic.Written(cmd));
                 LogDebug("SEND", Encoding.ASCII.GetString(cmd));
 
                 await Task.Delay(300, _cts?.Token ?? CancellationToken.None);
@@ -149,6 +151,7 @@ public class SerialProtocol : IWeighingProtocol, IDisposable
             if (total == 0) return [];
             var result = new byte[total];
             Array.Copy(buf, result, total);
+            RawTraffic?.Invoke(this, Services.RawTraffic.Received(result, 0, total));
             return result;
         }
         catch
@@ -164,6 +167,7 @@ public class SerialProtocol : IWeighingProtocol, IDisposable
         {
             if (_port?.IsOpen != true || _disposed) return false;
             _port.Write("T\r\n");
+            RawTraffic?.Invoke(this, Services.RawTraffic.Written(System.Text.Encoding.ASCII.GetBytes("T\r\n")));
             return true;
         }
         catch
@@ -183,6 +187,7 @@ public class SerialProtocol : IWeighingProtocol, IDisposable
         {
             if (_port?.IsOpen != true || _disposed) return false;
             _port.Write("Z\r\n");
+            RawTraffic?.Invoke(this, Services.RawTraffic.Written(System.Text.Encoding.ASCII.GetBytes("Z\r\n")));
             return true;
         }
         catch

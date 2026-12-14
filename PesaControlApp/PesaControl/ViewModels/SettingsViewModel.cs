@@ -28,6 +28,8 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     [ObservableProperty] private ControlsViewModel? _controlsVM;
     /// <summary>Módulos adicionales del puesto: ocultan las pestañas Cámaras y Control cuando no están instalados.</summary>
     [ObservableProperty] private ModulesViewModel? _modules;
+    /// <summary>Pestaña Ejes y MOP: grupos de eje, peso total máximo y rodados.</summary>
+    public MopSettingsViewModel MopVM { get; }
 
     public SettingsViewModel(DatabaseService db, ScaleManager? scaleManager = null, WeighingViewModel? weighingVm = null, ExportImportService? exportImport = null, User? currentUser = null)
     {
@@ -35,6 +37,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         _scaleManager = scaleManager;
         _weighingVm = weighingVm;
         _ticketPrintService = new TicketPrintService(db);
+        MopVM = new MopSettingsViewModel(db, weighingVm);
         if (exportImport != null)
         {
             BackupVM = new BackupViewModel(exportImport, currentUser);
@@ -465,6 +468,8 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
             RegisterAddress = SelectedScale.RegisterAddress,
             ReadIntervalMs = SelectedScale.ReadIntervalMs,
             WeightDecimals = SelectedScale.WeightDecimals,
+            StabilityToleranceKg = SelectedScale.StabilityToleranceKg,
+            StabilitySeconds = SelectedScale.StabilitySeconds,
             Options = SelectedScale.Options?.Clone() ?? new ProtocolOptions()
         };
         SelectedProtocolName = ProtocolCatalog.NameOf(SelectedScale.ProtocolType);
@@ -476,6 +481,14 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     private async Task SaveScaleAsync()
     {
         if (EditingScale is null) return;
+        await StopMonitorAsync();
+
+        if (EditingScale.StabilityToleranceKg is < 0 or > StabilityDefaults.MaxToleranceKg
+            || EditingScale.StabilitySeconds is < 0 or > StabilityDefaults.MaxSeconds)
+        {
+            ScaleStatusMessage = $"Estabilidad: la tolerancia va de 0 a {StabilityDefaults.MaxToleranceKg:0} kg y el tiempo de 0 a {StabilityDefaults.MaxSeconds:0} s.";
+            return;
+        }
 
         var saved = EditingScale;
 
@@ -523,6 +536,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     [RelayCommand]
     private void CancelScaleEditor()
     {
+        _ = StopMonitorAsync();
         IsScaleEditorOpen = false;
         EditingScale = null;
     }
@@ -588,6 +602,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     [RelayCommand]
     private async Task LoadConfigAsync()
     {
+        await MopVM.LoadAsync();
         var ctx = _db.CreateContext();
         var repo = new Repository<SystemConfig>(ctx);
         var configs = await repo.GetAllAsync();
@@ -735,6 +750,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     [RelayCommand]
     private async Task DetectEquipmentAsync()
     {
+        await StopMonitorAsync();
         if (IsDetecting || EditingScale is null) return;
 
         IsDetecting = true;
@@ -778,6 +794,9 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
                 SlaveId = result.SlaveId,
                 RegisterAddress = EditingScale.RegisterAddress,
                 ReadIntervalMs = EditingScale.ReadIntervalMs,
+                WeightDecimals = EditingScale.WeightDecimals,
+                StabilityToleranceKg = EditingScale.StabilityToleranceKg,
+                StabilitySeconds = EditingScale.StabilitySeconds,
                 Options = result.Options ?? EditingScale.Options ?? new ProtocolOptions()
             };
 
@@ -803,6 +822,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     private async Task TestConnectionAsync()
     {
         if (EditingScale is null) return;
+        await StopMonitorAsync();
 
         ScaleStatusMessage = "Probando conexión...";
         var reconnect = new List<ScaleInstance>();

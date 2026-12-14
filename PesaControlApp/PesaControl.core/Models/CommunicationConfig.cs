@@ -37,4 +37,8 @@ public class CommunicationConfig
 
     /// <summary>Parámetros de los protocolos configurables; null en los protocolos fijos.</summary>
     public ProtocolOptions? Options { get; set; }
+
+    /// <summary>Estabilidad calculada por la app: variación máxima en kg durante los segundos indicados.</summary>
+    public decimal StabilityToleranceKg { get; set; } = StabilityDefaults.ToleranceKg;
+    public decimal StabilitySeconds { get; set; } = StabilityDefaults.Seconds;
 }

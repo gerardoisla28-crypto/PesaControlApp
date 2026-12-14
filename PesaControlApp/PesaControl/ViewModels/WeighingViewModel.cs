@@ -39,6 +39,7 @@ public partial class WeighingViewModel : ObservableObject
         _ = LoadDriversAsync();
         _ = InitializeScalesAsync();
         _ = LoadStableWeightTimeoutAsync();
+        _ = LoadMopAsync();
     }
 
     // ── Scale displays ─────────────────────────────────────
@@ -98,12 +99,14 @@ public partial class WeighingViewModel : ObservableObject
                         Weight = scale.CurrentWeight,
                         IsStable = scale.IsStable,
                         IsConnected = scale.IsConnected,
-                        StatusText = scale.IsConnected ? "Conectado" : "Desconectado"
+                        StatusText = scale.IsConnected ? "Conectado" : "Desconectado",
+                        IsSimulator = scale.Config.ProtocolType == ProtocolType.Simulator
                     });
                 }
                 else
                 {
                     display.Name = scale.Config.Name;
+                    display.IsSimulator = scale.Config.ProtocolType == ProtocolType.Simulator;
                 }
             }
 
@@ -292,6 +295,8 @@ public partial class WeighingViewModel : ObservableObject
             if (!IsWeighingIn && scale.Name == EntryScaleName)
                 EntryWeightText = WeightFormat.FormatKg(scale.CurrentWeight, scale.WeightDecimals);
 
+            if (scale.Name == EntryScaleName) UpdateMopCheck();
+
             if (!_exitCaptured && scale.Name == ExitScaleName)
                 ExitWeightText = WeightFormat.FormatKg(scale.CurrentWeight, scale.WeightDecimals);
         });
@@ -396,7 +401,10 @@ public partial class WeighingViewModel : ObservableObject
         EntryWeightText = WeightFormat.FormatKg(value.GrossWeight, value.WeightDecimals);
         if (value.TareWeight > 0)
             ExitWeightText = WeightFormat.FormatKg(value.TareWeight, value.WeightDecimals);
-        StatusMessage = $"Cargado: {value.TicketNumber} - {value.LicensePlate}";
+        if (value.LegalMaxKg is not null)
+            SelectedRodado = Rodados.FirstOrDefault(r => r.Code == value.MopCode && !string.IsNullOrEmpty(r.Code))
+                             ?? Rodados.FirstOrDefault(r => string.Join(" ", MopCalculator.ParseGroups(r.Groups)) == value.AxleGroups);
+                StatusMessage = $"Cargado: {value.TicketNumber} - {value.LicensePlate}";
     }
 
     public ObservableCollection<Product> Products { get; } = [];
@@ -512,12 +520,14 @@ public partial class WeighingViewModel : ObservableObject
             WeightDecimals = scale.WeightDecimals,
             EntryScaleName = EntryScaleName
         };
+        ApplyMopCheck(_currentRecord);
 
         _currentRecord = await _dataService.CreateAsync(_currentRecord);
 
         EntryWeightText = WeightFormat.FormatKg(grossWeight, scale.WeightDecimals);
         IsWeighingIn = true;
-        StatusMessage = $"Pesada de entrada: {_currentRecord.TicketNumber}";
+        StatusMessage = $"Pesada de entrada: {_currentRecord.TicketNumber}" + MopSuffix(_currentRecord);
+        if (_currentRecord.IsOverweight) ShowWarning(StatusMessage);
 
         // El pesaje ya está guardado: recién ahora se da paso al vehículo
         if (AccessAutomation != null)
@@ -578,6 +588,7 @@ public partial class WeighingViewModel : ObservableObject
             record.IsExitWeightManual = false;
             record.NetWeight = Math.Abs(record.GrossWeight - record.TareWeight);
             record.Status = WeighingStatus.Completed;
+            ApplyMopCheck(record);
 
             await _dataService.UpdateAsync(record);
 
@@ -585,7 +596,8 @@ public partial class WeighingViewModel : ObservableObject
             _exitCaptured = true;
 
             NewWeighing();
-            StatusMessage = $"Pesaje completado: {record.TicketNumber}";
+            StatusMessage = $"Pesaje completado: {record.TicketNumber}" + MopSuffix(record);
+            if (record.IsOverweight) ShowWarning(StatusMessage);
 
             if (AccessAutomation != null)
             {
@@ -636,6 +648,7 @@ public partial class WeighingViewModel : ObservableObject
         IsWeighingIn = false;
         SelectedRecord = null;
         _exitCaptured = false;
+        SelectedRodado = null;
 
         var entryScale = _scaleManager.GetByName(EntryScaleName);
         var exitScale = _scaleManager.GetByName(ExitScaleName);
@@ -697,6 +710,7 @@ public partial class WeighingViewModel : ObservableObject
     {
         await LoadCatalogsAsync();
         await LoadDriversAsync();
+        await LoadMopAsync();
     }
 
     private async Task LoadCatalogsAsync()

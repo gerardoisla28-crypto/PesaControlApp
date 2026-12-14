@@ -40,6 +40,9 @@ public class EquipmentProfile
         SlaveId = SlaveId,
         RegisterAddress = RegisterAddress,
         ReadIntervalMs = ReadIntervalMs,
+        WeightDecimals = s.WeightDecimals,
+        StabilityToleranceKg = s.StabilityToleranceKg,
+        StabilitySeconds = s.StabilitySeconds,
         Options = Options.Clone()
     };
 

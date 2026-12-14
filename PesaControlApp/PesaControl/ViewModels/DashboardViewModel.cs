@@ -35,6 +35,13 @@ public partial class DashboardViewModel : ObservableObject
         CurrentUser = currentUser;
     }
 
+    // Al salir de Configuración se cierra la lectura en vivo para devolver el puerto a la báscula.
+    partial void OnCurrentViewModelChanged(object? oldValue, object? newValue)
+    {
+        if (oldValue is SettingsViewModel settings && newValue != oldValue)
+            _ = settings.StopMonitorAsync();
+    }
+
     public bool HasPendingChanges => CurrentViewModel is IUnsavedChanges { HasUnsavedChanges: true };
 
     // Si la pantalla actual tiene cambios sin guardar, pregunta antes de salir de ella o de la app.

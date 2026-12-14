@@ -125,6 +125,8 @@ public class EscPosPrinter : ITicketPrinter
         sb.Append("\x1B\x45\x01");
         sb.AppendLine($"Total:        {record.NetWeightText,10} kg");
         sb.Append("\x1B\x45\x00");
+        foreach (var line in PesaControl.Core.Models.MopCalculator.TicketLines(record))
+            sb.AppendLine(line);
         sb.AppendLine(new string('=', 32));
 
         sb.Append("\x1B\x61\x01");

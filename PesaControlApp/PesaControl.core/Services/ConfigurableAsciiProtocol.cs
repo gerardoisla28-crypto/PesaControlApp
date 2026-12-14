@@ -10,7 +10,7 @@ namespace PesaControl.Core.Services;
 /// El formato lo define el usuario: terminador de trama, expresión regular del peso, divisor,
 /// patrón de inestable y comandos de consulta/tara/cero.
 /// </summary>
-public class ConfigurableAsciiProtocol : IWeighingProtocol, IDisposable
+public class ConfigurableAsciiProtocol : IWeighingProtocol, IRawTrafficSource, IDisposable
 {
     private const int MaxBuffer = 4096;
     private const int ErrorReportMs = 5000;
@@ -37,6 +37,7 @@ public class ConfigurableAsciiProtocol : IWeighingProtocol, IDisposable
     public event EventHandler<WeightReading>? WeightChanged;
     public event EventHandler<bool>? ConnectionStatusChanged;
     public event EventHandler<string>? ErrorOccurred;
+    public event EventHandler<RawTraffic>? RawTraffic;
 
     public async Task ConnectAsync(CommunicationConfig config)
     {
@@ -63,6 +64,7 @@ public class ConfigurableAsciiProtocol : IWeighingProtocol, IDisposable
             _channel = _tcp
                 ? new TcpChannel(config.IpAddress, config.TcpPort)
                 : new SerialChannel(config, dtrRts: true);
+            _channel.Traffic += (_, t) => RawTraffic?.Invoke(this, t);
             await _channel.OpenAsync(CancellationToken.None);
 
             _cts = new CancellationTokenSource();

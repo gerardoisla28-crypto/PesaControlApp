@@ -41,6 +41,22 @@ public class WeighingRecord : System.ComponentModel.INotifyPropertyChanged
     public bool IsExitWeightManual { get; set; }
     public string Notes { get; set; } = "";
 
+    // Control de peso por eje (D.S. MOP 158): rodado elegido al pesar, máximo legal calculado entonces
+    // y kilos sobre ese máximo (null si no se controló; 0 si estaba dentro de la norma).
+    public string? MopCode { get; set; }
+    public string? AxleGroups { get; set; }
+    public decimal? LegalMaxKg { get; set; }
+    public decimal? OverweightKg { get; set; }
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsOverweight => OverweightKg > 0;
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string MopText => LegalMaxKg is null ? ""
+        : $"{MopCode} {AxleGroups}".Trim() + (IsOverweight ? $" · excede {MopCalculator.FormatKg(OverweightKg!.Value)}" : " · en norma");
+
     // Última modificación en este puesto (hora local). La asigna el almacén local en cada guardado.
     public DateTime ModifiedAt { get; set; } = DateTime.Now;
     public SyncStatus SyncStatus { get; set; } = SyncStatus.Pending;

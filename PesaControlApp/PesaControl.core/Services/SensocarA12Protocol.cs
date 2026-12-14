@@ -4,7 +4,7 @@ using PesaControl.Core.Models;
 
 namespace PesaControl.Core.Services;
 
-public class SensocarA12Protocol : IWeighingProtocol, IDisposable
+public class SensocarA12Protocol : IWeighingProtocol, IRawTrafficSource, IDisposable
 {
     private SerialPort? _port;
     private CommunicationConfig? _config;
@@ -25,6 +25,7 @@ public class SensocarA12Protocol : IWeighingProtocol, IDisposable
     public event EventHandler<WeightReading>? WeightChanged;
     public event EventHandler<bool>? ConnectionStatusChanged;
     public event EventHandler<string>? ErrorOccurred;
+    public event EventHandler<RawTraffic>? RawTraffic;
 
     public async Task ConnectAsync(CommunicationConfig config)
     {
@@ -82,6 +83,7 @@ public class SensocarA12Protocol : IWeighingProtocol, IDisposable
         {
             if (_port?.IsOpen != true || _disposed) return Task.FromResult(false);
             _port.Write("T\r");
+            RawTraffic?.Invoke(this, Services.RawTraffic.Written(System.Text.Encoding.ASCII.GetBytes("T\r")));
             return Task.FromResult(true);
         }
         catch
@@ -96,6 +98,7 @@ public class SensocarA12Protocol : IWeighingProtocol, IDisposable
         {
             if (_port?.IsOpen != true || _disposed) return Task.FromResult(false);
             _port.Write("Z\r");
+            RawTraffic?.Invoke(this, Services.RawTraffic.Written(System.Text.Encoding.ASCII.GetBytes("Z\r")));
             return Task.FromResult(true);
         }
         catch
@@ -126,6 +129,7 @@ public class SensocarA12Protocol : IWeighingProtocol, IDisposable
 
                 var cmd = "W\r"u8.ToArray();
                 _port.Write(cmd, 0, cmd.Length);
+                RawTraffic?.Invoke(this, Services.RawTraffic.Written(cmd));
 
                 await Task.Delay(150, ct);
 
@@ -159,6 +163,7 @@ public class SensocarA12Protocol : IWeighingProtocol, IDisposable
             if (total == 0) return [];
             var result = new byte[total];
             Array.Copy(buf, result, total);
+            RawTraffic?.Invoke(this, Services.RawTraffic.Received(result, 0, total));
             return result;
         }
         catch

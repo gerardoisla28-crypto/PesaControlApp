@@ -82,6 +82,8 @@ public class DatabaseService
     // Se guardan como JSON en SystemConfigs (sin tocar el esquema): clave scale_options_{Id de báscula}.
 
     private const string ScaleOptionsKeyPrefix = "scale_options_";
+    // Estabilidad calculada por la app ("tolerancia;segundos"); sin fila se usan los valores por defecto.
+    private const string ScaleStabilityKeyPrefix = "scale_stability_";
     private const int MaxConfigValueLength = 500;
 
     public async Task LoadScaleOptionsAsync(IEnumerable<ScaleConfig> scales)
@@ -89,15 +91,20 @@ public class DatabaseService
         var list = scales.ToList();
         if (list.Count == 0) return;
 
-        var keys = list.Select(s => ScaleOptionsKeyPrefix + s.Id).ToList();
+        var keys = list.Select(s => ScaleOptionsKeyPrefix + s.Id)
+            .Concat(list.Select(s => ScaleStabilityKeyPrefix + s.Id)).ToList();
         await using var context = CreateContext();
         var rows = await context.SystemConfigs.Where(c => keys.Contains(c.Key)).ToListAsync();
         var byKey = rows.ToDictionary(r => r.Key, r => r.Value);
 
         foreach (var scale in list)
+        {
             scale.Options = byKey.TryGetValue(ScaleOptionsKeyPrefix + scale.Id, out var json)
                 ? ProtocolOptions.FromJson(json)
                 : null;
+            (scale.StabilityToleranceKg, scale.StabilitySeconds) =
+                StabilityDefaults.Parse(byKey.GetValueOrDefault(ScaleStabilityKeyPrefix + scale.Id));
+        }
     }
 
     public async Task SaveScaleOptionsAsync(ScaleConfig scale)
@@ -119,16 +126,23 @@ public class DatabaseService
             if (row is null) context.SystemConfigs.Add(new SystemConfig { Key = key, Value = json });
             else row.Value = json;
         }
+
+        var stabilityKey = ScaleStabilityKeyPrefix + scale.Id;
+        var stabilityValue = StabilityDefaults.Format(scale.StabilityToleranceKg, scale.StabilitySeconds);
+        var stabilityRow = await context.SystemConfigs.FirstOrDefaultAsync(c => c.Key == stabilityKey);
+        if (stabilityRow is null) context.SystemConfigs.Add(new SystemConfig { Key = stabilityKey, Value = stabilityValue });
+        else stabilityRow.Value = stabilityValue;
+
         await context.SaveChangesAsync();
     }
 
     public async Task DeleteScaleOptionsAsync(int scaleId)
     {
-        var key = ScaleOptionsKeyPrefix + scaleId;
+        var keys = new[] { ScaleOptionsKeyPrefix + scaleId, ScaleStabilityKeyPrefix + scaleId };
         await using var context = CreateContext();
-        var row = await context.SystemConfigs.FirstOrDefaultAsync(c => c.Key == key);
-        if (row is null) return;
-        context.SystemConfigs.Remove(row);
+        var rows = await context.SystemConfigs.Where(c => keys.Contains(c.Key)).ToListAsync();
+        if (rows.Count == 0) return;
+        context.SystemConfigs.RemoveRange(rows);
         await context.SaveChangesAsync();
     }
 
@@ -221,6 +235,79 @@ public class DatabaseService
         if (row is null) context.SystemConfigs.Add(new SystemConfig { Key = AccessAutomationKey, Value = json });
         else row.Value = json;
         await context.SaveChangesAsync();
+    }
+
+    // ── Reglas de peso por eje (D.S. MOP 158) ─────────────
+    // Varias filas cortas en SystemConfigs (la columna admite 500 caracteres): mop_settings con los datos
+    // generales, y una fila por grupo de eje (mop_group_N) y por rodado (mop_rodado_N).
+
+    private const string MopSettingsKey = "mop_settings";
+    private const string MopGroupPrefix = "mop_group_";
+    private const string MopRodadoPrefix = "mop_rodado_";
+
+    private sealed record MopGeneral(bool Enabled, decimal MaxGrossKg, decimal MaxGrossToleranceKg);
+
+    /// <summary>Sin nada guardado devuelve la tabla de fábrica, con el control apagado.</summary>
+    public async Task<MopSettings> GetMopSettingsAsync()
+    {
+        await using var context = CreateContext();
+        var rows = await context.SystemConfigs
+            .Where(c => c.Key == MopSettingsKey || c.Key.StartsWith(MopGroupPrefix) || c.Key.StartsWith(MopRodadoPrefix))
+            .ToListAsync();
+
+        var general = rows.FirstOrDefault(r => r.Key == MopSettingsKey);
+        if (general is null) return MopSettings.CreateDefault();
+
+        try
+        {
+            var g = System.Text.Json.JsonSerializer.Deserialize<MopGeneral>(general.Value);
+            static int Index(string key, string prefix) => int.TryParse(key[prefix.Length..], out var i) ? i : int.MaxValue;
+
+            return new MopSettings
+            {
+                Enabled = g?.Enabled ?? false,
+                MaxGrossKg = g?.MaxGrossKg ?? 45_000m,
+                MaxGrossToleranceKg = g?.MaxGrossToleranceKg ?? 0m,
+                Groups = rows.Where(r => r.Key.StartsWith(MopGroupPrefix))
+                    .OrderBy(r => Index(r.Key, MopGroupPrefix))
+                    .Select(r => System.Text.Json.JsonSerializer.Deserialize<AxleGroupRule>(r.Value))
+                    .OfType<AxleGroupRule>().ToList(),
+                Rodados = rows.Where(r => r.Key.StartsWith(MopRodadoPrefix))
+                    .OrderBy(r => Index(r.Key, MopRodadoPrefix))
+                    .Select(r => System.Text.Json.JsonSerializer.Deserialize<RodadoConfig>(r.Value))
+                    .OfType<RodadoConfig>().ToList()
+            };
+        }
+        catch (System.Text.Json.JsonException ex)
+        {
+            Core.Services.AppLog.Error("MOP", "Configuración de ejes dañada; se usa la de fábrica", ex);
+            return MopSettings.CreateDefault();
+        }
+    }
+
+    public async Task SaveMopSettingsAsync(MopSettings settings)
+    {
+        var values = new List<(string Key, string Value)>
+        {
+            (MopSettingsKey, System.Text.Json.JsonSerializer.Serialize(new MopGeneral(settings.Enabled, settings.MaxGrossKg, settings.MaxGrossToleranceKg)))
+        };
+        values.AddRange(settings.Groups.Select((g, i) => (MopGroupPrefix + i, System.Text.Json.JsonSerializer.Serialize(g))));
+        values.AddRange(settings.Rodados.Select((r, i) => (MopRodadoPrefix + i, System.Text.Json.JsonSerializer.Serialize(r))));
+
+        var tooLong = values.FirstOrDefault(v => v.Value.Length > MaxConfigValueLength);
+        if (tooLong.Key is not null)
+            throw new ArgumentException("Un nombre o descripción es demasiado largo. Acórtelo e intente de nuevo.");
+
+        await using var context = CreateContext();
+        await using var tx = await context.Database.BeginTransactionAsync();
+        var old = await context.SystemConfigs
+            .Where(c => c.Key == MopSettingsKey || c.Key.StartsWith(MopGroupPrefix) || c.Key.StartsWith(MopRodadoPrefix))
+            .ToListAsync();
+        context.SystemConfigs.RemoveRange(old);
+        await context.SaveChangesAsync();
+        context.SystemConfigs.AddRange(values.Select(v => new SystemConfig { Key = v.Key, Value = v.Value }));
+        await context.SaveChangesAsync();
+        await tx.CommitAsync();
     }
 
     // ── Preferencias simples de este puesto (sí/no) ──────────
