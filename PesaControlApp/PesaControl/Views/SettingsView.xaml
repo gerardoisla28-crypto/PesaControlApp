@@ -626,6 +626,98 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <!-- TAB: Ejes y MOP (D.S. MOP 158) -->
+            <TabItem Header="Ejes y MOP">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,8,15,0" DataContext="{Binding MopVM}">
+                        <Border Style="{StaticResource CardPanel}">
+                            <StackPanel>
+                                <TextBlock Text="Control de peso por eje" Style="{StaticResource SectionTitle}" />
+                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,10"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Text="Al activarlo, en Pesaje se elige la clasificación MOP del camión y la app compara el peso total con su máximo legal: el menor entre la suma de los máximos de sus conjuntos de ejes y el peso total máximo. Con una báscula de plataforma completa no se pesa cada eje por separado. Si se excede, el pesaje se guarda igual y queda marcado como fuera de norma con los kilos de exceso." />
+                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,10" Foreground="{StaticResource AccentOrangeBrush}"
+                                           Text="Los valores de fábrica son de referencia. Confírmelos con el texto vigente del D.S. MOP N° 158 de 1980 (Dirección de Vialidad) antes de usarlos para fiscalizar." />
+                                <CheckBox Content="Activar el control por eje en Pesaje" IsChecked="{Binding Enabled}" Margin="0,0,0,10" />
+                                <WrapPanel>
+                                    <StackPanel Margin="0,0,12,0">
+                                        <Label Content="Peso total máximo (kg)" Style="{StaticResource FormLabel}" />
+                                        <TextBox Text="{Binding MaxGrossKg}" Width="160" HorizontalAlignment="Left" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <Label Content="Tolerancia del total (kg)" Style="{StaticResource FormLabel}" />
+                                        <TextBox Text="{Binding MaxGrossToleranceKg}" Width="160" HorizontalAlignment="Left" />
+                                    </StackPanel>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardPanel}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Grupos de eje" Style="{StaticResource SectionTitle}" />
+                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{StaticResource TextSecondaryBrush}"
+                                           Text="RS = rueda simple, RD = rueda doble; el número delante es la cantidad de ejes del conjunto (2 = tándem, 3 = trídem). La tolerancia se suma al límite antes de declarar sobrepeso; déjela en 0 si no aplica." />
+                                <DataGrid ItemsSource="{Binding Groups}" AutoGenerateColumns="False" CanUserAddRows="False"
+                                          CanUserDeleteRows="False" HeadersVisibility="Column" MaxHeight="320">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Sigla" Binding="{Binding Code, UpdateSourceTrigger=PropertyChanged}" Width="80" />
+                                        <DataGridTextColumn Header="Descripción" Binding="{Binding Description}" Width="*" />
+                                        <DataGridTextColumn Header="Límite (kg)" Binding="{Binding LimitKg}" Width="110" />
+                                        <DataGridTextColumn Header="Tolerancia (kg)" Binding="{Binding ToleranceKg}" Width="120" />
+                                        <DataGridTemplateColumn Width="40">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="✕" ToolTip="Quitar grupo" Style="{StaticResource SmallDangerButton}" Padding="6,0"
+                                                            Command="{Binding DataContext.RemoveGroupCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                            CommandParameter="{Binding}" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <Button Content="+ Agregar grupo" Command="{Binding AddGroupCommand}"
+                                        Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardPanel}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Clasificación MOP de camiones (rodados)" Style="{StaticResource SectionTitle}" />
+                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{StaticResource TextSecondaryBrush}"
+                                           Text="Código de la clasificación MOP (por ejemplo 690), un nombre y sus conjuntos de ejes de adelante hacia atrás, separados por espacios (por ejemplo RS 2RD 3RD). Las clases de fábrica se leyeron de los diagramas de la clasificación: verifíquelas y agregue las que use su planta." />
+                                <DataGrid ItemsSource="{Binding Rodados}" AutoGenerateColumns="False" CanUserAddRows="False"
+                                          CanUserDeleteRows="False" HeadersVisibility="Column" MaxHeight="360">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Código MOP" Binding="{Binding Code}" Width="100" />
+                                        <DataGridTextColumn Header="Nombre" Binding="{Binding Name}" Width="*" />
+                                        <DataGridTextColumn Header="Conjuntos de ejes" Binding="{Binding Groups, UpdateSourceTrigger=PropertyChanged}" Width="170" />
+                                        <DataGridTextColumn Header="Máximo legal" Binding="{Binding LegalMaxText}" IsReadOnly="True" Width="140" />
+                                        <DataGridTemplateColumn Width="40">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="✕" ToolTip="Quitar rodado" Style="{StaticResource SmallDangerButton}" Padding="6,0"
+                                                            Command="{Binding DataContext.RemoveRodadoCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                            CommandParameter="{Binding}" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <Button Content="+ Agregar rodado" Command="{Binding AddRodadoCommand}"
+                                        Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button Content="Guardar" Command="{Binding SaveCommand}"
+                                    Style="{StaticResource SuccessButton}" Margin="0,0,8,0" />
+                            <Button Content="Restaurar valores de fábrica" Command="{Binding RestoreDefaultsCommand}"
+                                    Style="{StaticResource WarningButton}" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Message}" Style="{StaticResource StatusMessage}" TextWrapping="Wrap" Margin="0,8,0,12" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
 
     </Grid>

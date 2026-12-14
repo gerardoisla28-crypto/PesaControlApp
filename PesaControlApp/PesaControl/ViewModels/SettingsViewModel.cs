@@ -28,6 +28,8 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     [ObservableProperty] private ControlsViewModel? _controlsVM;
     /// <summary>Módulos adicionales del puesto: ocultan las pestañas Cámaras y Control cuando no están instalados.</summary>
     [ObservableProperty] private ModulesViewModel? _modules;
+    /// <summary>Pestaña Ejes y MOP: grupos de eje, peso total máximo y rodados.</summary>
+    public MopSettingsViewModel MopVM { get; }
 
     public SettingsViewModel(DatabaseService db, ScaleManager? scaleManager = null, WeighingViewModel? weighingVm = null, ExportImportService? exportImport = null, User? currentUser = null)
     {
@@ -35,6 +37,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         _scaleManager = scaleManager;
         _weighingVm = weighingVm;
         _ticketPrintService = new TicketPrintService(db);
+        MopVM = new MopSettingsViewModel(db, weighingVm);
         if (exportImport != null)
         {
             BackupVM = new BackupViewModel(exportImport, currentUser);
@@ -599,6 +602,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     [RelayCommand]
     private async Task LoadConfigAsync()
     {
+        await MopVM.LoadAsync();
         var ctx = _db.CreateContext();
         var repo = new Repository<SystemConfig>(ctx);
         var configs = await repo.GetAllAsync();

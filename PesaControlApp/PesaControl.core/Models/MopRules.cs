@@ -1,0 +1,134 @@
+using System.Globalization;
+
+namespace PesaControl.Core.Models;
+
+/// <summary>Grupo de ejes (sigla RS, RD, 2RD…) con su peso máximo legal y la tolerancia que aplica la planta.</summary>
+public sealed class AxleGroupRule
+{
+    public string Code { get; set; } = "";
+    public string Description { get; set; } = "";
+    public decimal LimitKg { get; set; }
+    public decimal ToleranceKg { get; set; }
+}
+
+/// <summary>
+/// Configuración de rodado: código de la clasificación MOP (p. ej. 690), nombre y la secuencia de grupos
+/// de adelante hacia atrás (p. ej. "RS 2RD 3RD").
+/// </summary>
+public sealed class RodadoConfig
+{
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Groups { get; set; } = "";
+
+    public string Display => string.Join(" · ", new[] { Code, Name, Groups }.Where(x => !string.IsNullOrWhiteSpace(x)));
+}
+
+/// <summary>
+/// Reglas de peso por eje del puesto (D.S. MOP 158/1980 de Chile). Las cifras de fábrica son de referencia
+/// y deben confirmarse con el texto vigente del decreto antes de usarlas para fiscalizar.
+/// </summary>
+public sealed class MopSettings
+{
+    public bool Enabled { get; set; }
+    /// <summary>Peso bruto total máximo de cualquier vehículo.</summary>
+    public decimal MaxGrossKg { get; set; } = 45_000m;
+    public decimal MaxGrossToleranceKg { get; set; }
+    public List<AxleGroupRule> Groups { get; set; } = [];
+    public List<RodadoConfig> Rodados { get; set; } = [];
+
+    public static MopSettings CreateDefault() => new()
+    {
+        Enabled = false,
+        MaxGrossKg = 45_000m,
+        Groups =
+        [
+            new() { Code = "RS", Description = "Eje simple, rueda simple", LimitKg = 7_000m },
+            new() { Code = "RD", Description = "Eje simple, rueda doble", LimitKg = 11_000m },
+            new() { Code = "2RS", Description = "Eje doble (tándem), rueda simple", LimitKg = 14_000m },
+            new() { Code = "2RD", Description = "Eje doble (tándem), rueda doble", LimitKg = 18_000m },
+            new() { Code = "3RD", Description = "Eje triple (trídem), rueda doble", LimitKg = 25_000m },
+        ],
+        // Algunas clases de la clasificación MOP, leídas de sus diagramas: verificar antes de fiscalizar.
+        Rodados =
+        [
+            new() { Code = "200", Name = "Camión 2 ejes", Groups = "RS RD" },
+            new() { Code = "300", Name = "Tracto + semirremolque 1 eje", Groups = "RS RD RD" },
+            new() { Code = "310", Name = "Camión 3 ejes", Groups = "RS 2RD" },
+            new() { Code = "340", Name = "Camión doble dirección", Groups = "2RS RD" },
+            new() { Code = "400", Name = "Camión 2 ejes + remolque 2 ejes", Groups = "RS RD RD RD" },
+            new() { Code = "410", Name = "Tracto + semirremolque tándem", Groups = "RS RD 2RD" },
+            new() { Code = "690", Name = "Tracto tándem + semirremolque trídem", Groups = "RS 2RD 3RD" },
+        ]
+    };
+}
+
+/// <summary>Límite de un grupo dentro de un rodado, ya resuelto.</summary>
+public sealed record AxleGroupLimit(string Code, decimal LimitKg, decimal ToleranceKg, bool Known)
+{
+    public decimal AllowedKg => LimitKg + ToleranceKg;
+}
+
+/// <summary>Peso máximo legal de un rodado: el menor entre la suma de sus grupos y el máximo bruto total.</summary>
+public sealed record MopLimit(IReadOnlyList<AxleGroupLimit> Groups, decimal SumOfGroupsKg, decimal LegalMaxKg)
+{
+    public IEnumerable<string> UnknownCodes => Groups.Where(g => !g.Known).Select(g => g.Code);
+    public bool IsComplete => Groups.Count > 0 && Groups.All(g => g.Known);
+
+    /// <summary>Kilos sobre el máximo legal (0 si está dentro de la norma).</summary>
+    public decimal ExcessKg(decimal grossKg) => Math.Max(0m, grossKg - LegalMaxKg);
+}
+
+public static class MopCalculator
+{
+    private static readonly char[] Separators = [' ', '-', '+', ',', ';', '/'];
+
+    /// <summary>Separa "RS 2RD 3RD" (también con guiones o comas) en sus siglas, en mayúsculas.</summary>
+    public static IReadOnlyList<string> ParseGroups(string? groups)
+        => (groups ?? "").Split(Separators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(g => g.ToUpperInvariant())
+            .ToList();
+
+    /// <summary>
+    /// Calcula el máximo legal de un rodado. Las siglas que no están en la tabla de grupos no suman
+    /// y dejan el resultado incompleto (<see cref="MopLimit.IsComplete"/> = false).
+    /// </summary>
+    public static MopLimit Evaluate(MopSettings settings, string? groups)
+    {
+        var byCode = settings.Groups
+            .Where(g => !string.IsNullOrWhiteSpace(g.Code))
+            .GroupBy(g => g.Code.Trim().ToUpperInvariant())
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var limits = ParseGroups(groups)
+            .Select(code => byCode.TryGetValue(code, out var rule)
+                ? new AxleGroupLimit(code, rule.LimitKg, rule.ToleranceKg, true)
+                : new AxleGroupLimit(code, 0m, 0m, false))
+            .ToList();
+
+        var sum = limits.Sum(l => l.AllowedKg);
+        var gross = settings.MaxGrossKg + settings.MaxGrossToleranceKg;
+        var legal = settings.MaxGrossKg > 0 ? Math.Min(sum, gross) : sum;
+        return new MopLimit(limits, sum, legal);
+    }
+
+    public static string FormatKg(decimal kg) => kg.ToString("#,0", CultureInfo.GetCultureInfo("es-CL")) + " kg";
+
+    /// <summary>Nota que la Dirección de Vialidad exige en el certificado de pesaje.</summary>
+    public const string CertificateNote =
+        "El presente certificado no podrá ser entregado a quien exceda los pesos permitidos que establece el Decreto M.O.P. N° 158, de 1980.";
+
+    /// <summary>Líneas del ticket con el control por eje; vacío si el pesaje no se controló.</summary>
+    public static IReadOnlyList<string> TicketLines(WeighingRecord r)
+    {
+        if (r.LegalMaxKg is not { } legal) return [];
+        var lines = new List<string>
+        {
+            $"Clasif. MOP: {$"{r.MopCode} {r.AxleGroups}".Trim()}",
+            $"Máx. legal:  {FormatKg(legal)}",
+            r.IsOverweight ? $"FUERA DE NORMA: excede {FormatKg(r.OverweightKg!.Value)}" : "Dentro de norma",
+            CertificateNote
+        };
+        return lines;
+    }
+}

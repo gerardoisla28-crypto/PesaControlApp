@@ -1,0 +1,106 @@
+using PesaControl.Core.Models;
+using PesaControl.Data.Data;
+
+namespace PesaControl.Tests;
+
+public class MopRulesTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "pesacontrol-tests-" + Guid.NewGuid().ToString("N"));
+
+    [Fact]
+    public void Rodado_690_suma_sus_conjuntos_y_respeta_el_tope_total()
+    {
+        var settings = MopSettings.CreateDefault();
+
+        var limit = MopCalculator.Evaluate(settings, "RS 2RD 3RD");
+
+        Assert.True(limit.IsComplete);
+        Assert.Equal(7_000m + 18_000m + 25_000m, limit.SumOfGroupsKg);
+        Assert.Equal(45_000m, limit.LegalMaxKg); // la suma (50 t) supera el tope de 45 t
+        Assert.Equal(0m, limit.ExcessKg(44_990m));
+        Assert.Equal(1_230m, limit.ExcessKg(46_230m));
+    }
+
+    [Fact]
+    public void Camion_simple_queda_limitado_por_sus_ejes_y_suma_tolerancias()
+    {
+        var settings = MopSettings.CreateDefault();
+        settings.Groups.Single(g => g.Code == "RD").ToleranceKg = 500m;
+
+        var limit = MopCalculator.Evaluate(settings, "rs-rd");
+
+        Assert.Equal(["RS", "RD"], limit.Groups.Select(g => g.Code));
+        Assert.Equal(18_500m, limit.LegalMaxKg);
+    }
+
+    [Fact]
+    public void Una_sigla_desconocida_deja_el_calculo_incompleto()
+    {
+        var limit = MopCalculator.Evaluate(MopSettings.CreateDefault(), "RS 3RS");
+
+        Assert.False(limit.IsComplete);
+        Assert.Equal(["3RS"], limit.UnknownCodes);
+        Assert.Equal(7_000m, limit.LegalMaxKg);
+    }
+
+    [Fact]
+    public void El_ticket_declara_el_exceso_y_la_nota_del_decreto()
+    {
+        var record = new WeighingRecord { MopCode = "690", AxleGroups = "RS 2RD 3RD", LegalMaxKg = 45_000m, OverweightKg = 1_230m };
+
+        var lines = MopCalculator.TicketLines(record);
+
+        Assert.Contains(lines, l => l.Contains("690 RS 2RD 3RD"));
+        Assert.Contains(lines, l => l.StartsWith("FUERA DE NORMA") && l.Contains("1.230 kg"));
+        Assert.Contains(MopCalculator.CertificateNote, lines);
+        Assert.Empty(MopCalculator.TicketLines(new WeighingRecord()));
+    }
+
+    [Fact]
+    public async Task La_configuracion_se_guarda_en_el_puesto()
+    {
+        var db = new DatabaseService(Path.Combine(_dir, "test.db"));
+        await db.InitializeAsync();
+
+        var initial = await db.GetMopSettingsAsync();
+        Assert.False(initial.Enabled);
+        Assert.Contains(initial.Rodados, r => r.Code == "690");
+
+        initial.Enabled = true;
+        initial.MaxGrossKg = 44_000m;
+        initial.Groups.Add(new AxleGroupRule { Code = "3RS", Description = "Trídem rueda simple", LimitKg = 19_000m });
+        initial.Rodados = [new RodadoConfig { Code = "999", Name = "Prueba", Groups = "RS 3RS" }];
+        await db.SaveMopSettingsAsync(initial);
+
+        var loaded = await db.GetMopSettingsAsync();
+        Assert.True(loaded.Enabled);
+        Assert.Equal(44_000m, loaded.MaxGrossKg);
+        Assert.Equal(6, loaded.Groups.Count);
+        Assert.Equal("RS", loaded.Groups[0].Code);   // conserva el orden
+        Assert.Single(loaded.Rodados);
+        Assert.Equal(26_000m, MopCalculator.Evaluate(loaded, loaded.Rodados[0].Groups).LegalMaxKg);
+
+        // El pesaje guarda el resultado del control (columnas nuevas de la migración AddMopAxleCheck).
+        await using (var ctx = db.CreateContext())
+        {
+            ctx.WeighingRecords.Add(new WeighingRecord
+            {
+                TicketNumber = "T-1", StationCode = "T", LicensePlate = "AB1234", WeighInTime = DateTime.Now,
+                GrossWeight = 46_000m, MopCode = "690", AxleGroups = "RS 2RD 3RD", LegalMaxKg = 45_000m, OverweightKg = 1_000m
+            });
+            await ctx.SaveChangesAsync();
+        }
+        await using (var ctx = db.CreateContext())
+        {
+            var saved = ctx.WeighingRecords.Single();
+            Assert.True(saved.IsOverweight);
+            Assert.Equal(1_000m, saved.OverweightKg);
+        }
+    }
+
+    public void Dispose()
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        try { Directory.Delete(_dir, true); } catch (IOException) { }
+    }
+}

@@ -575,6 +575,10 @@ namespace PesaControl.Data.Migrations.Postgres
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AxleGroups")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<int?>("CompanyId")
                         .HasColumnType("integer");
 
@@ -597,6 +601,9 @@ namespace PesaControl.Data.Migrations.Postgres
                     b.Property<bool>("IsExitWeightManual")
                         .HasColumnType("boolean");
 
+                    b.Property<decimal?>("LegalMaxKg")
+                        .HasColumnType("decimal(18,3)");
+
                     b.Property<string>("LicensePlate")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -604,6 +611,10 @@ namespace PesaControl.Data.Migrations.Postgres
 
                     b.Property<DateTime>("ModifiedAt")
                         .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("MopCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
 
                     b.Property<decimal>("NetWeight")
                         .HasColumnType("decimal(18,3)");
@@ -617,6 +628,9 @@ namespace PesaControl.Data.Migrations.Postgres
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<decimal?>("OverweightKg")
+                        .HasColumnType("decimal(18,3)");
 
                     b.Property<string>("PhotoPath")
                         .HasMaxLength(500)

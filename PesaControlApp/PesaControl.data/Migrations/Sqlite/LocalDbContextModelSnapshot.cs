@@ -544,6 +544,10 @@ namespace PesaControl.Data.Migrations.Sqlite
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("AxleGroups")
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("CompanyId")
                         .HasColumnType("INTEGER");
 
@@ -566,12 +570,19 @@ namespace PesaControl.Data.Migrations.Sqlite
                     b.Property<bool>("IsExitWeightManual")
                         .HasColumnType("INTEGER");
 
+                    b.Property<decimal?>("LegalMaxKg")
+                        .HasColumnType("decimal(18,3)");
+
                     b.Property<string>("LicensePlate")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("ModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MopCode")
+                        .HasMaxLength(10)
                         .HasColumnType("TEXT");
 
                     b.Property<decimal>("NetWeight")
@@ -586,6 +597,9 @@ namespace PesaControl.Data.Migrations.Sqlite
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("OverweightKg")
+                        .HasColumnType("decimal(18,3)");
 
                     b.Property<string>("PhotoPath")
                         .HasMaxLength(500)

@@ -93,6 +93,8 @@ public class WindowsPrinter : ITicketPrinter
             sb.AppendLine($"Peso entrada: {record.GrossWeightText,10} kg");
             sb.AppendLine($"Peso salida:  {record.TareWeightText,10} kg");
             sb.AppendLine($"Total:        {record.NetWeightText,10} kg");
+        foreach (var line in PesaControl.Core.Models.MopCalculator.TicketLines(record))
+            sb.AppendLine(line);
         sb.AppendLine(new string('=', 40));
         sb.AppendLine(template?.Footer ?? "Gracias por su preferencia");
         return sb.ToString();

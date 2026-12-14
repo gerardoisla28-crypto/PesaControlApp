@@ -24,6 +24,7 @@ public partial class RegistroDetailPopup : Window
     public string EntryDate { get; }
     public string ExitDate { get; }
     public string Notes { get; }
+    public string MopDetail { get; }
     public string StatusText { get; }
     public Brush StatusColor { get; }
     public WeighingRecord Record { get; }
@@ -48,6 +49,10 @@ public partial class RegistroDetailPopup : Window
         EntryDate = record.WeighInTime.ToString("dd/MM/yyyy HH:mm");
         ExitDate = record.WeighOutTime?.ToString("dd/MM/yyyy HH:mm") ?? "Pendiente";
         Notes = string.IsNullOrWhiteSpace(record.Notes) ? "Sin notas" : record.Notes;
+        MopDetail = record.LegalMaxKg is { } legal
+            ? $"{$"{record.MopCode} {record.AxleGroups}".Trim()} · máximo legal {MopCalculator.FormatKg(legal)} · "
+              + (record.IsOverweight ? $"FUERA DE NORMA, excede {MopCalculator.FormatKg(record.OverweightKg!.Value)}" : "dentro de norma")
+            : "No se controló";
 
         StatusText = record.Status switch
         {
