@@ -169,7 +169,7 @@
                     <TextBlock Text="Desarrollado por"
                                Foreground="{StaticResource TextMutedBrush}"
                                FontSize="10" HorizontalAlignment="Center" />
-                    <Image Source="Assets/pm7-logo-light.png" Width="120" Margin="0,5,0,4"
+                    <Image Source="Assets/pm7-logo.png" Width="120" Margin="0,5,0,4"
                            HorizontalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"
                            ToolTip="{x:Static brand:AppBrand.DevelopedBy}" />
                     <TextBlock Text="{x:Static brand:AppBrand.VersionLabel}"

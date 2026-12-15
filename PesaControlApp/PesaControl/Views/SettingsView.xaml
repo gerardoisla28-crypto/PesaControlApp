@@ -418,7 +418,7 @@
                                         </StackPanel>
                                         <TextBox Grid.Column="1" Text="{Binding MonitorText, Mode=OneWay}"
                                                  IsReadOnly="True" FontFamily="Consolas" FontSize="12"
-                                                 Background="#111418" Foreground="#7CFC9A"
+                                                 Background="#F4F5FA" Foreground="#1B5E20"
                                                  Height="220" TextWrapping="NoWrap"
                                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                                                  TextChanged="MonitorText_TextChanged" />

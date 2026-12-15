@@ -10,12 +10,13 @@
              Foreground="{StaticResource TextPrimaryBrush}">
 
     <UserControl.Resources>
-        <!-- Colores del visor de peso: alto contraste para leerlo de lejos -->
-        <SolidColorBrush x:Key="VisorBgBrush" Color="#14171C" />
-        <SolidColorBrush x:Key="VisorLabelBrush" Color="#CBD5E1" />
-        <SolidColorBrush x:Key="VisorStableBrush" Color="#4FC3E3" />
-        <SolidColorBrush x:Key="VisorMovingBrush" Color="#FBBF24" />
-        <SolidColorBrush x:Key="VisorOffBrush" Color="#4A5060" />
+        <!-- Colores del visor de peso: fondo claro y dígitos muy oscuros, legible de lejos y al sol -->
+        <SolidColorBrush x:Key="VisorBorderBrush" Color="#283593" />
+        <SolidColorBrush x:Key="VisorBgBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="VisorLabelBrush" Color="#374151" />
+        <SolidColorBrush x:Key="VisorStableBrush" Color="#1A237E" />
+        <SolidColorBrush x:Key="VisorMovingBrush" Color="#B45309" />
+        <SolidColorBrush x:Key="VisorOffBrush" Color="#9CA3AF" />
 
         <!-- Etiqueta sobre cada campo del formulario -->
         <Style x:Key="FieldLabel" TargetType="TextBlock">
@@ -121,7 +122,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- Visor grande tipo indicador: fondo oscuro y dígitos claros para leerlo a distancia.
+                    <!-- Visor grande tipo indicador: fondo claro con marco índigo y dígitos oscuros, legible al sol.
                          Con varias básculas se reparten el ancho en partes iguales. -->
                     <ItemsControl ItemsSource="{Binding ScaleDisplays}" Focusable="False">
                         <ItemsControl.ItemsPanel>
@@ -132,6 +133,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Border Background="{StaticResource VisorBgBrush}" CornerRadius="10"
+                                        BorderBrush="{StaticResource VisorBorderBrush}" BorderThickness="3"
                                         Padding="20,14,20,12" Margin="0,0,8,8" MinWidth="300">
                                     <Grid>
                                         <Grid.RowDefinitions>
@@ -163,7 +165,7 @@
                                                     </Style.Triggers>
                                                 </Style>
                                             </Border.Style>
-                                            <TextBlock FontSize="16" FontWeight="Bold" Foreground="{StaticResource VisorBgBrush}">
+                                            <TextBlock FontSize="16" FontWeight="Bold" Foreground="White">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
                                                         <Setter Property="Text" Value="EN MOVIMIENTO" />

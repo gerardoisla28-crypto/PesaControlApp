@@ -177,8 +177,8 @@ public partial class ReportesViewModel : ObservableObject
         [
             new Axis
             {
-                LabelsPaint = new SolidColorPaint(new SKColor(0xB7, 0xBC, 0xC9)),
-                SeparatorsPaint = new SolidColorPaint(new SKColor(0x3A, 0x3F, 0x4C)),
+                LabelsPaint = new SolidColorPaint(new SKColor(0x37, 0x41, 0x51)),
+                SeparatorsPaint = new SolidColorPaint(new SKColor(0xD1, 0xD5, 0xDB)),
                 Labeler = value =>
                 {
                     try { return new DateTime((long)value).ToString("dd/MMM"); }
@@ -192,8 +192,8 @@ public partial class ReportesViewModel : ObservableObject
         [
             new Axis
             {
-                LabelsPaint = new SolidColorPaint(new SKColor(0xB7, 0xBC, 0xC9)),
-                SeparatorsPaint = new SolidColorPaint(new SKColor(0x3A, 0x3F, 0x4C)) { StrokeThickness = 1, PathEffect = new DashEffect([3, 3]) },
+                LabelsPaint = new SolidColorPaint(new SKColor(0x37, 0x41, 0x51)),
+                SeparatorsPaint = new SolidColorPaint(new SKColor(0xD1, 0xD5, 0xDB)) { StrokeThickness = 1, PathEffect = new DashEffect([3, 3]) },
                 MinLimit = 0,
                 TextSize = 11
             }
@@ -206,8 +206,8 @@ public partial class ReportesViewModel : ObservableObject
         [
             new Axis
             {
-                LabelsPaint = new SolidColorPaint(new SKColor(0xB7, 0xBC, 0xC9)),
-                SeparatorsPaint = new SolidColorPaint(new SKColor(0x3A, 0x3F, 0x4C)) { StrokeThickness = 1, PathEffect = new DashEffect([3, 3]) },
+                LabelsPaint = new SolidColorPaint(new SKColor(0x37, 0x41, 0x51)),
+                SeparatorsPaint = new SolidColorPaint(new SKColor(0xD1, 0xD5, 0xDB)) { StrokeThickness = 1, PathEffect = new DashEffect([3, 3]) },
                 MinLimit = 0,
                 TextSize = 11
             }
@@ -216,8 +216,8 @@ public partial class ReportesViewModel : ObservableObject
         [
             new Axis
             {
-                LabelsPaint = new SolidColorPaint(new SKColor(0xB7, 0xBC, 0xC9)),
-                SeparatorsPaint = new SolidColorPaint(new SKColor(0x3A, 0x3F, 0x4C)),
+                LabelsPaint = new SolidColorPaint(new SKColor(0x37, 0x41, 0x51)),
+                SeparatorsPaint = new SolidColorPaint(new SKColor(0xD1, 0xD5, 0xDB)),
                 TextSize = 11,
                 Labeler = value =>
                 {
@@ -234,8 +234,8 @@ public partial class ReportesViewModel : ObservableObject
         [
             new Axis
             {
-                LabelsPaint = new SolidColorPaint(new SKColor(0xB7, 0xBC, 0xC9)),
-                SeparatorsPaint = new SolidColorPaint(new SKColor(0x3A, 0x3F, 0x4C)) { StrokeThickness = 1, PathEffect = new DashEffect([3, 3]) },
+                LabelsPaint = new SolidColorPaint(new SKColor(0x37, 0x41, 0x51)),
+                SeparatorsPaint = new SolidColorPaint(new SKColor(0xD1, 0xD5, 0xDB)) { StrokeThickness = 1, PathEffect = new DashEffect([3, 3]) },
                 MinLimit = 0,
                 TextSize = 11
             }
@@ -244,8 +244,8 @@ public partial class ReportesViewModel : ObservableObject
         [
             new Axis
             {
-                LabelsPaint = new SolidColorPaint(new SKColor(0xB7, 0xBC, 0xC9)),
-                SeparatorsPaint = new SolidColorPaint(new SKColor(0x3A, 0x3F, 0x4C)),
+                LabelsPaint = new SolidColorPaint(new SKColor(0x37, 0x41, 0x51)),
+                SeparatorsPaint = new SolidColorPaint(new SKColor(0xD1, 0xD5, 0xDB)),
                 TextSize = 11,
                 Labeler = value =>
                 {
@@ -305,7 +305,7 @@ public partial class ReportesViewModel : ObservableObject
                 Stroke = null,
                 Name = "Kilogramos",
                 DataLabelsPosition = DataLabelsPosition.Right,
-                DataLabelsPaint = new SolidColorPaint(new SKColor(0xEC, 0xEE, 0xF3)),
+                DataLabelsPaint = new SolidColorPaint(new SKColor(0x11, 0x18, 0x27)),
                 DataLabelsSize = 12,
                 DataLabelsFormatter = point => $"{point.Model:#,##0.###} kg"
             }
@@ -340,9 +340,9 @@ public partial class ReportesViewModel : ObservableObject
                 _ => kvp.Key.ToString()
             },
             Fill = new SolidColorPaint(colors.GetValueOrDefault(kvp.Key, SKColors.Gray)),
-            Stroke = new SolidColorPaint(new SKColor(0x2C, 0x30, 0x3B)) { StrokeThickness = 3 },
+            Stroke = new SolidColorPaint(SKColors.White) { StrokeThickness = 3 },
             DataLabelsPosition = PolarLabelsPosition.Outer,
-            DataLabelsPaint = new SolidColorPaint(new SKColor(0xB7, 0xBC, 0xC9)),
+            DataLabelsPaint = new SolidColorPaint(new SKColor(0x37, 0x41, 0x51)),
             DataLabelsSize = 13,
             DataLabelsFormatter = point =>
             {
