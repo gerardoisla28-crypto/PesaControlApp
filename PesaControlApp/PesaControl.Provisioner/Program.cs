@@ -1,6 +1,6 @@
 using PesaControl.Data.Data;
 
-Console.WriteLine("PesaControl - Provisionamiento de SuperAdmin");
+Console.WriteLine($"{PesaControl.Core.Models.AppBrand.Name} - Provisionamiento de SuperAdmin");
 Console.Write("Ruta de la base de datos local (Enter para la predeterminada): ");
 var databasePath = Console.ReadLine();
 Console.Write("Usuario de superadmin: ");

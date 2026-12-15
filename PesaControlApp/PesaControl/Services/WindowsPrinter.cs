@@ -57,13 +57,13 @@ public class WindowsPrinter : ITicketPrinter
             var doc = new PrintDocument
             {
                 PrinterSettings = new PrinterSettings { PrinterName = _printerName },
-                DocumentName = "PesaControl Test"
+                DocumentName = $"{AppBrand.Name} Test"
             };
 
             doc.PrintPage += (s, e) =>
             {
                 var font = new Font("Courier New", 12);
-                e.Graphics?.DrawString("PESACONTROL PRO - Test de impresión", font, Brushes.Black, 10, 10);
+                e.Graphics?.DrawString($"{AppBrand.NameUpper} - Test de impresión", font, Brushes.Black, 10, 10);
                 e.HasMorePages = false;
             };
 
@@ -79,7 +79,7 @@ public class WindowsPrinter : ITicketPrinter
     private static string BuildTicketText(WeighingRecord record, TicketTemplate? template)
     {
         var sb = new StringBuilder();
-        sb.AppendLine(template?.Header ?? "PESACONTROL PRO");
+        sb.AppendLine(template?.Header ?? AppBrand.NameUpper);
         sb.AppendLine(new string('=', 40));
         sb.AppendLine($"Ticket:    {record.TicketNumber}");
         sb.AppendLine($"Fecha:     {record.WeighInTime:dd/MM/yyyy HH:mm}");

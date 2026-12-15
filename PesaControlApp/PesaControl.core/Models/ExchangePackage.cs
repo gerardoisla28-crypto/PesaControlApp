@@ -10,7 +10,7 @@ public class ExchangePackage
     public string Kind { get; set; } = PackageKind;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public string StationCode { get; set; } = "";
-    public string AppVersion { get; set; } = "1.0.0";
+    public string AppVersion { get; set; } = AppBrand.Version;
     public DateTime ExportedAt { get; set; } = DateTime.Now;
 
     public List<ExchangeCompany> Companies { get; set; } = [];

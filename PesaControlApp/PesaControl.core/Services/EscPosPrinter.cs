@@ -100,7 +100,7 @@ public class EscPosPrinter : ITicketPrinter
 
         sb.Append("\x1B\x61\x01");
         sb.Append("\x1B\x45\x01");
-        sb.AppendLine(template?.Header is { Length: > 0 } header ? header : "PESACONTROL PRO");
+        sb.AppendLine(template?.Header is { Length: > 0 } header ? header : PesaControl.Core.Models.AppBrand.NameUpper);
         sb.Append("\x1B\x45\x00");
         sb.AppendLine(new string('=', 32));
 

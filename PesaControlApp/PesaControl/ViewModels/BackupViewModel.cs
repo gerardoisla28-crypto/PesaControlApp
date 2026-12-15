@@ -33,7 +33,7 @@ public partial class BackupViewModel : ObservableObject
         var dialog = new SaveFileDialog
         {
             Title = "Exportar respaldo de datos",
-            Filter = "Respaldo PesaControl (*.pesabackup)|*.pesabackup|Todos los archivos (*.*)|*.*",
+            Filter = $"Respaldo {AppBrand.Name} (*.pesabackup)|*.pesabackup|Todos los archivos (*.*)|*.*",
             DefaultExt = "pesabackup",
             FileName = $"respaldo_{DateTime.Now:yyyy-MM-dd}.pesabackup"
         };
@@ -92,7 +92,7 @@ public partial class BackupViewModel : ObservableObject
         var dialog = new OpenFileDialog
         {
             Title = "Importar respaldo de datos",
-            Filter = "Respaldo PesaControl (*.pesabackup)|*.pesabackup|Todos los archivos (*.*)|*.*",
+            Filter = $"Respaldo {AppBrand.Name} (*.pesabackup)|*.pesabackup|Todos los archivos (*.*)|*.*",
             DefaultExt = "pesabackup"
         };
 

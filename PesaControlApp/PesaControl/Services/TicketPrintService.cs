@@ -37,7 +37,7 @@ public sealed class TicketPrintService
     public const string ScaleNumberKey = "ticket_scale_number";
     public const string ScaleLocationKey = "ticket_scale_location";
     private const string HeaderKey = "receiving_company";
-    private const string DefaultHeader = "PESACONTROL PRO";
+    private const string DefaultHeader = AppBrand.NameUpper;
 
     private readonly DatabaseService? _db;
 

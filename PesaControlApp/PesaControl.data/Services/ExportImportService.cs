@@ -327,7 +327,7 @@ public class ExportImportService
         var package = new ExportPackage
         {
             SchemaVersion = 1,
-            AppVersion = "1.0.0",
+            AppVersion = PesaControl.Core.Models.AppBrand.Version,
             ExportedAt = DateTime.UtcNow
         };
 

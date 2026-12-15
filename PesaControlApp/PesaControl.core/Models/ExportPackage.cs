@@ -5,7 +5,7 @@ namespace PesaControl.Core.Models;
 public class ExportPackage
 {
     public int SchemaVersion { get; set; } = 1;
-    public string AppVersion { get; set; } = "1.0.0";
+    public string AppVersion { get; set; } = AppBrand.Version;
     public DateTime ExportedAt { get; set; } = DateTime.UtcNow;
     public string Checksum { get; set; } = "";
 

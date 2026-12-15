@@ -5,6 +5,10 @@
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <Version>2.0.0</Version>
+    <Product>WeighTruck</Product>
+    <Company>PM7 Group</Company>
+    <AssemblyTitle>WeighTruck</AssemblyTitle>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>

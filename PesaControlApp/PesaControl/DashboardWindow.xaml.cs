@@ -141,7 +141,7 @@ public partial class DashboardWindow : Window
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"No se pudo cerrar la ventana: {ex.Message}", "PesaControl Pro", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"No se pudo cerrar la ventana: {ex.Message}", PesaControl.Core.Models.AppBrand.Name, MessageBoxButton.OK, MessageBoxImage.Error);
             }
         });
     }
