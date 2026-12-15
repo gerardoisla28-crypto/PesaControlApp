@@ -147,7 +147,7 @@ public sealed class SapB1Connector : IErpConnector
 
     private static string BuildComments(WeighingRecord r)
     {
-        var parts = new List<string> { $"PesaControl ticket {r.TicketNumber}" };
+        var parts = new List<string> { $"{AppBrand.Name} ticket {r.TicketNumber}" };
         if (!string.IsNullOrWhiteSpace(r.LicensePlate)) parts.Add($"patente {r.LicensePlate}");
         if (!string.IsNullOrWhiteSpace(r.DispatchGuide)) parts.Add($"guía {r.DispatchGuide}");
         parts.Add(string.Create(CultureInfo.InvariantCulture, $"bruto {r.GrossWeight:0.###} kg, tara {r.TareWeight:0.###} kg, neto {r.NetWeight:0.###} kg"));

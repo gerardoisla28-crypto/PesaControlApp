@@ -88,7 +88,7 @@ public class ErpOutboxService
                 CreatedAt = now,
                 NextAttemptAt = now,
                 ExternalDocument = sent.ExternalDocument,
-                LastError = $"El pesaje se anuló en PesaControl después de enviarse. Anule o revierta en SAP: {sent.ExternalDocument}."
+                LastError = $"El pesaje se anuló en {AppBrand.Name} después de enviarse. Anule o revierta en SAP: {sent.ExternalDocument}."
             });
         }
         await context.SaveChangesAsync();
