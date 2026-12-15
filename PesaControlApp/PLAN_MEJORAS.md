@@ -214,6 +214,7 @@ Hacer respaldo de la base de datos y trabajar en una rama de git antes de cada u
 - [ ] Control de contraseña reutilizable. *Avance: ya existe la confirmación con ojito en "Crear usuario administrador" y en usuarios, pero está duplicada en XAML; extraerla a un control compartido.*
 
 ### Opcional
+- [ ] **Integración con ERP** (Softland, Defontana, SAP Business One y otros): definida en `INTEGRACION_ERP.md` (2026-12-15). Se construye cuando llegue un cliente con ERP: primero la carpeta de intercambio (archivo JSON/CSV por pesaje), después un conector por API solo para el ERP de ese cliente.
 - [ ] **Importación de catálogos desde Excel/CSV con plantilla**, para clientes que vienen de otro software de pesaje y quieren cargar sus maestros (transportistas, clientes, lugares, vehículos, productos).
   - Ofrecer una plantilla descargable por catálogo, con columnas fijas y ejemplos.
   - Validar antes de importar: columnas requeridas, duplicados, formatos (patentes, RUT u otros identificadores) y mostrar una vista previa con errores por fila.
