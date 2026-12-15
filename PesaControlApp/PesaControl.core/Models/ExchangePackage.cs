@@ -80,6 +80,9 @@ public class ExchangeWeighing
     public decimal? OverweightKg { get; set; }
     public string? AxleGroupLimits { get; set; }
     public string? DispatchGuide { get; set; }
+    // Integración con ERP; ausente (None / null) en paquetes de versiones anteriores.
+    public MovementType MovementType { get; set; }
+    public string? ErpDocumentRef { get; set; }
 
     // Referencias por datos, no por Id
     public string? ProductName { get; set; }
