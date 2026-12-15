@@ -21,6 +21,7 @@ public abstract class AppDbContext : DbContext
     public DbSet<ScaleConfig> ScaleConfigs => Set<ScaleConfig>();
     public DbSet<DvrConfig> DvrConfigs => Set<DvrConfig>();
     public DbSet<TicketCounter> TicketCounters => Set<TicketCounter>();
+    public DbSet<ErpExport> ErpExports => Set<ErpExport>();
 
     protected AppDbContext(DbContextOptions options) : base(options)
     {
@@ -59,6 +60,8 @@ public abstract class AppDbContext : DbContext
             entity.Property(e => e.OverweightKg).HasColumnType("decimal(18,3)");
             entity.Property(e => e.AxleGroupLimits).HasMaxLength(120);
             entity.Property(e => e.DispatchGuide).HasMaxLength(30);
+            entity.Property(e => e.MovementType).HasConversion<string>().HasMaxLength(10).HasDefaultValue(MovementType.None);
+            entity.Property(e => e.ErpDocumentRef).HasMaxLength(30);
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
             entity.HasOne(e => e.Product).WithMany().HasForeignKey(e => e.ProductId).OnDelete(DeleteBehavior.SetNull);
             entity.HasOne(e => e.Company).WithMany().HasForeignKey(e => e.CompanyId).OnDelete(DeleteBehavior.SetNull);
@@ -93,6 +96,7 @@ public abstract class AppDbContext : DbContext
             entity.ToTable("Products");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.ErpCode).HasMaxLength(50);
         });
 
         modelBuilder.Entity<Company>(entity =>
@@ -103,6 +107,21 @@ public abstract class AppDbContext : DbContext
             entity.Property(e => e.RUT).HasMaxLength(20);
             entity.Property(e => e.Address).HasMaxLength(300);
             entity.Property(e => e.Phone).HasMaxLength(20);
+            entity.Property(e => e.ErpCode).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<ErpExport>(entity =>
+        {
+            entity.ToTable("ErpExports");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Target).HasMaxLength(20);
+            entity.Property(e => e.Event).HasConversion<string>().HasMaxLength(12);
+            entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(12);
+            entity.Property(e => e.LastError).HasMaxLength(1000);
+            entity.Property(e => e.ExternalDocument).HasMaxLength(100);
+            entity.HasOne(e => e.WeighingRecord).WithMany().HasForeignKey(e => e.WeighingRecordId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => new { e.Status, e.NextAttemptAt });
+            entity.HasIndex(e => e.WeighingRecordId);
         });
 
         modelBuilder.Entity<Operator>(entity =>

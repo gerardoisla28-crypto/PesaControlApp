@@ -14,10 +14,15 @@ public partial class CatalogsViewModel : ObservableObject, IUnsavedChanges
     public CatalogsViewModel(DatabaseService db)
     {
         _db = db;
-        _productEditor = new EditorTracker(() => EditorTracker.Snap(EditProductName, EditProductIsActive));
-        _companyEditor = new EditorTracker(() => EditorTracker.Snap(EditCompanyName, EditCompanyRut, EditCompanyAddress, EditCompanyPhone, EditCompanyIsActive));
+        _productEditor = new EditorTracker(() => EditorTracker.Snap(EditProductName, EditProductIsActive, EditProductErpCode));
+        _companyEditor = new EditorTracker(() => EditorTracker.Snap(EditCompanyName, EditCompanyRut, EditCompanyAddress, EditCompanyPhone, EditCompanyIsActive, EditCompanyErpCode));
         _driverEditor = new EditorTracker(() => EditorTracker.Snap(EditDriverName, EditDriverPhone, EditDriverCompany?.Id, EditDriverIsActive));
     }
+
+    /// <summary>Módulo SAP: con el módulo activo se muestran y editan los códigos SAP.</summary>
+    public SapModuleViewModel? Sap { get; set; }
+
+    private static string? ErpCodeOrNull(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     // ========== CAMBIOS SIN GUARDAR ==========
 
@@ -64,6 +69,7 @@ public partial class CatalogsViewModel : ObservableObject, IUnsavedChanges
     [ObservableProperty] private bool _isProductEditorOpen;
     [ObservableProperty] private string _editProductName = "";
     [ObservableProperty] private bool _editProductIsActive = true;
+    [ObservableProperty] private string _editProductErpCode = "";
 
     [RelayCommand]
     private async Task LoadProductsAsync()
@@ -85,6 +91,7 @@ public partial class CatalogsViewModel : ObservableObject, IUnsavedChanges
         SelectedProduct = null;
         EditProductName = "";
         EditProductIsActive = true;
+        EditProductErpCode = "";
         _productEditor.Begin();
         IsProductEditorOpen = true;
     }
@@ -95,6 +102,7 @@ public partial class CatalogsViewModel : ObservableObject, IUnsavedChanges
         if (SelectedProduct is null) return;
         EditProductName = SelectedProduct.Name;
         EditProductIsActive = SelectedProduct.IsActive;
+        EditProductErpCode = SelectedProduct.ErpCode ?? "";
         _productEditor.Begin();
         IsProductEditorOpen = true;
     }
@@ -111,11 +119,12 @@ public partial class CatalogsViewModel : ObservableObject, IUnsavedChanges
             {
                 SelectedProduct.Name = EditProductName.Trim();
                 SelectedProduct.IsActive = EditProductIsActive;
+                SelectedProduct.ErpCode = ErpCodeOrNull(EditProductErpCode);
                 await repo.UpdateAsync(SelectedProduct);
             }
             else
             {
-                var p = new Product { Name = EditProductName.Trim(), IsActive = EditProductIsActive };
+                var p = new Product { Name = EditProductName.Trim(), IsActive = EditProductIsActive, ErpCode = ErpCodeOrNull(EditProductErpCode) };
                 await repo.AddAsync(p);
                 Products.Add(p);
             }
@@ -155,6 +164,7 @@ public partial class CatalogsViewModel : ObservableObject, IUnsavedChanges
     [ObservableProperty] private string _editCompanyAddress = "";
     [ObservableProperty] private string _editCompanyPhone = "";
     [ObservableProperty] private bool _editCompanyIsActive = true;
+    [ObservableProperty] private string _editCompanyErpCode = "";
 
     [RelayCommand]
     private async Task LoadCompaniesAsync()
@@ -179,6 +189,7 @@ public partial class CatalogsViewModel : ObservableObject, IUnsavedChanges
         EditCompanyAddress = "";
         EditCompanyPhone = "";
         EditCompanyIsActive = true;
+        EditCompanyErpCode = "";
         _companyEditor.Begin();
         IsCompanyEditorOpen = true;
     }
@@ -192,6 +203,7 @@ public partial class CatalogsViewModel : ObservableObject, IUnsavedChanges
         EditCompanyAddress = SelectedCompany.Address;
         EditCompanyPhone = SelectedCompany.Phone;
         EditCompanyIsActive = SelectedCompany.IsActive;
+        EditCompanyErpCode = SelectedCompany.ErpCode ?? "";
         _companyEditor.Begin();
         IsCompanyEditorOpen = true;
     }
@@ -211,6 +223,7 @@ public partial class CatalogsViewModel : ObservableObject, IUnsavedChanges
                 SelectedCompany.Address = EditCompanyAddress.Trim();
                 SelectedCompany.Phone = EditCompanyPhone.Trim();
                 SelectedCompany.IsActive = EditCompanyIsActive;
+                SelectedCompany.ErpCode = ErpCodeOrNull(EditCompanyErpCode);
                 await repo.UpdateAsync(SelectedCompany);
             }
             else
@@ -221,7 +234,8 @@ public partial class CatalogsViewModel : ObservableObject, IUnsavedChanges
                     RUT = EditCompanyRut.Trim(),
                     Address = EditCompanyAddress.Trim(),
                     Phone = EditCompanyPhone.Trim(),
-                    IsActive = EditCompanyIsActive
+                    IsActive = EditCompanyIsActive,
+                    ErpCode = ErpCodeOrNull(EditCompanyErpCode)
                 };
                 await repo.AddAsync(c);
                 Companies.Add(c);

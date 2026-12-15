@@ -401,6 +401,8 @@ public partial class WeighingViewModel : ObservableObject
         LicensePlate = value.LicensePlate;
         PlateCountry = value.PlateCountry;
         DispatchGuide = value.DispatchGuide ?? "";
+        if (value.MovementType != MovementType.None) MovementType = value.MovementType;
+        ErpDocumentRef = value.ErpDocumentRef ?? "";
         OperatorName = value.OperatorName;
         DriverName = value.DriverName;
         SelectedProduct = Products.FirstOrDefault(p => p.Id == value.ProductId);
@@ -434,6 +436,40 @@ public partial class WeighingViewModel : ObservableObject
 
     /// <summary>Módulos adicionales instalados (cámara, barrera, semáforo).</summary>
     public ModulesViewModel? Modules { get; set; }
+
+    /// <summary>Módulo SAP (de pago). Con el módulo activo se piden recepción/despacho y el documento SAP.</summary>
+    public SapModuleViewModel? Sap { get; set; }
+
+    // ── SAP: tipo de movimiento y documento ─────────────────
+    // El tipo elegido se mantiene entre pesajes: un puesto suele hacer siempre recepciones o siempre despachos.
+
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsReceipt), nameof(IsDispatch), nameof(ErpDocumentLabel))]
+    private MovementType _movementType = MovementType.None;
+
+    /// <summary>Número de la orden de compra (recepción) o del pedido (despacho) en SAP. Opcional.</summary>
+    [ObservableProperty] private string _erpDocumentRef = "";
+
+    public bool IsReceipt
+    {
+        get => MovementType == MovementType.Receipt;
+        set { if (value) MovementType = MovementType.Receipt; }
+    }
+
+    public bool IsDispatch
+    {
+        get => MovementType == MovementType.Dispatch;
+        set { if (value) MovementType = MovementType.Dispatch; }
+    }
+
+    // En S/4HANA el despacho se contabiliza sobre la entrega de salida; en Business One, sobre el pedido.
+    public string ErpDocumentLabel => MovementType != MovementType.Dispatch ? "N° orden de compra SAP"
+        : Sap?.Settings.Edition == SapEdition.S4Hana ? "N° entrega SAP" : "N° pedido SAP";
+
+    private string? NormalizedErpRef()
+    {
+        var text = ErpDocumentRef.Trim();
+        return text.Length == 0 ? null : text.Length > 30 ? text[..30] : text;
+    }
 
     // ── Display helpers ────────────────────────────────────
 
@@ -532,7 +568,9 @@ public partial class WeighingViewModel : ObservableObject
             GrossWeight = grossWeight,
             WeightDecimals = scale.WeightDecimals,
             EntryScaleName = EntryScaleName,
-            DispatchGuide = NormalizedGuide()
+            DispatchGuide = NormalizedGuide(),
+            MovementType = Sap?.IsActive == true ? MovementType : MovementType.None,
+            ErpDocumentRef = Sap?.IsActive == true ? NormalizedErpRef() : null
         };
         ApplyMopCheck(_currentRecord);
 
@@ -615,6 +653,12 @@ public partial class WeighingViewModel : ObservableObject
             record.Status = WeighingStatus.Completed;
             // En despacho la guía suele conocerse a la salida: se completa si se escribió ahora.
             if (NormalizedGuide() is { } guide) record.DispatchGuide = guide;
+            // Lo de SAP también puede completarse a la salida (p. ej. el pedido se conoce al cargar).
+            if (Sap?.IsActive == true)
+            {
+                if (MovementType != MovementType.None) record.MovementType = MovementType;
+                if (NormalizedErpRef() is { } erpRef) record.ErpDocumentRef = erpRef;
+            }
             ApplyMopCheck(record);
 
             await _dataService.UpdateAsync(record);
@@ -624,6 +668,13 @@ public partial class WeighingViewModel : ObservableObject
 
             NewWeighing();
             StatusMessage = $"Pesaje completado: {record.TicketNumber}" + MopSuffix(record);
+            if (Sap?.IsActive == true)
+            {
+                if (record.MovementType == MovementType.None)
+                    StatusMessage += " · No se envía a SAP: falta indicar recepción o despacho";
+                else
+                    await Sap.OnWeighingCompletedAsync(record.Id);
+            }
             if (record.IsOverweight) ShowWarning(StatusMessage);
 
             if (AccessAutomation != null)
@@ -668,6 +719,7 @@ public partial class WeighingViewModel : ObservableObject
     {
         LicensePlate = "";
         DispatchGuide = "";
+        ErpDocumentRef = "";
         PlateCountry = "CL";
         OperatorName = _sessionOperatorName;
         DriverName = "";

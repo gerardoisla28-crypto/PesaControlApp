@@ -138,6 +138,8 @@ public partial class WeighingExchangeService
         OverweightKg = r.OverweightKg,
         AxleGroupLimits = r.AxleGroupLimits,
         DispatchGuide = r.DispatchGuide,
+        MovementType = r.MovementType,
+        ErpDocumentRef = r.ErpDocumentRef,
         ProductName = r.Product?.Name,
         CompanyRut = r.Company?.RUT,
         CompanyName = r.Company?.Name

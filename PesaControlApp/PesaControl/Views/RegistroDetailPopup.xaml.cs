@@ -26,6 +26,8 @@ public partial class RegistroDetailPopup : Window
     public string Notes { get; }
     public string MopDetail { get; }
     public string DispatchGuide { get; }
+    public bool HasSapData { get; }
+    public string SapDetail { get; }
     public string StatusText { get; }
     public Brush StatusColor { get; }
     public WeighingRecord Record { get; }
@@ -55,6 +57,13 @@ public partial class RegistroDetailPopup : Window
               + (record.IsOverweight ? $"FUERA DE NORMA, excede {MopCalculator.FormatKg(record.OverweightKg!.Value)}" : "dentro de norma")
             : "No se controló";
         DispatchGuide = string.IsNullOrWhiteSpace(record.DispatchGuide) ? "—" : record.DispatchGuide;
+        HasSapData = record.MovementType != MovementType.None || !string.IsNullOrWhiteSpace(record.ErpDocumentRef);
+        SapDetail = (record.MovementType switch
+        {
+            MovementType.Receipt => "Recepción",
+            MovementType.Dispatch => "Despacho",
+            _ => "Sin tipo de movimiento"
+        }) + (string.IsNullOrWhiteSpace(record.ErpDocumentRef) ? "" : $" · documento {record.ErpDocumentRef}");
 
         StatusText = record.Status switch
         {
