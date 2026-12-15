@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:PesaControl.UI.ViewModels"
+        xmlns:svc="clr-namespace:PesaControl.UI.Services"
         x:Name="DashboardRoot"
         Title="PesaControl Pro - Dashboard"
         Icon="Assets/app.ico"
@@ -174,11 +175,90 @@
             </Grid>
         </Border>
 
-        <!-- MAIN CONTENT -->
-        <Border Grid.Column="1" Margin="15" Padding="20" CornerRadius="8"
-                Background="{StaticResource SurfaceCardBrush}"
-                BorderBrush="{StaticResource SurfaceLightBrush}" BorderThickness="1">
-            <ContentControl Content="{Binding CurrentViewModel}" Focusable="False" />
-        </Border>
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- FRANJA DE AVISOS: el último error de cualquier equipo, fija y visible desde todas las pantallas -->
+            <Border Margin="15,15,15,0" Padding="14,10" CornerRadius="8"
+                    DataContext="{x:Static svc:AlertCenter.Instance}"
+                    Visibility="{Binding HasCurrent, Converter={StaticResource BoolToVis}}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{StaticResource AccentOrangeBrush}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Current.IsError}" Value="True">
+                                <Setter Property="Background" Value="{StaticResource AccentRedBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid TextElement.Foreground="White">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Text="⚠" FontSize="30" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0" />
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding Current.Time, StringFormat='{}{0:HH:mm:ss}', Mode=OneWay}" />
+                            <Run Text=" · " /><Run Text="{Binding Current.Title, Mode=OneWay}" /><Run Text=": " /><Run Text="{Binding Current.Message, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,3,0,0">
+                            <Run Text="Qué hacer:" FontWeight="SemiBold" />
+                            <Run Text="{Binding Current.FirstStep, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock FontSize="12" Margin="0,3,0,0" Opacity="0.9">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Current.CountText}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                            <Run Text="Se repitió" /> <Run Text="{Binding Current.CountText, Mode=OneWay}" />
+                        </TextBlock>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <TextBlock VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold"
+                                   Text="{Binding OtherPending, StringFormat='+{0} más'}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding OtherPending}" Value="0">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Button Content="Ver pasos" Command="{Binding ShowDetailsCommand}"
+                                ToolTip="Muestra todos los pasos a seguir y el historial de avisos"
+                                Background="White" Foreground="{StaticResource TextPrimaryBrush}"
+                                BorderThickness="0" FontWeight="Bold" Padding="14,7" Margin="0,0,8,0" Cursor="Hand" />
+                        <Button Content="Ocultar" Command="{Binding DismissCommand}"
+                                ToolTip="Oculta este aviso hasta el próximo error (queda en el historial)"
+                                Background="Transparent" Foreground="White" BorderBrush="White" BorderThickness="1"
+                                Padding="12,6" Cursor="Hand" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- MAIN CONTENT -->
+            <Border Grid.Row="1" Margin="15" Padding="20" CornerRadius="8"
+                    Background="{StaticResource SurfaceCardBrush}"
+                    BorderBrush="{StaticResource SurfaceLightBrush}" BorderThickness="1">
+                <ContentControl Content="{Binding CurrentViewModel}" Focusable="False" />
+            </Border>
+        </Grid>
     </Grid>
 </Window>
