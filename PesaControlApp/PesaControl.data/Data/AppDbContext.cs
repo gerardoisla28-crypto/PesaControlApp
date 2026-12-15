@@ -57,6 +57,8 @@ public abstract class AppDbContext : DbContext
             entity.Property(e => e.AxleGroups).HasMaxLength(60);
             entity.Property(e => e.LegalMaxKg).HasColumnType("decimal(18,3)");
             entity.Property(e => e.OverweightKg).HasColumnType("decimal(18,3)");
+            entity.Property(e => e.AxleGroupLimits).HasMaxLength(120);
+            entity.Property(e => e.DispatchGuide).HasMaxLength(30);
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
             entity.HasOne(e => e.Product).WithMany().HasForeignKey(e => e.ProductId).OnDelete(DeleteBehavior.SetNull);
             entity.HasOne(e => e.Company).WithMany().HasForeignKey(e => e.CompanyId).OnDelete(DeleteBehavior.SetNull);

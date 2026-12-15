@@ -613,6 +613,21 @@
                                            Foreground="{StaticResource TextSecondaryBrush}"
                                            Text="Térmica: envía el ticket directo a impresoras de 58/80 mm (Epson TM, Bixolon, Xprinter y compatibles) y corta el papel. Normal: para impresoras láser o de tinta." />
 
+                                <TextBlock Text="Datos de la balanza para el certificado" FontWeight="Bold" Margin="0,4,0,2" />
+                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,6" FontSize="12"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Text="El certificado de pesaje del D.S. MOP 158 debe indicar el número correlativo de la balanza y su ubicación. Si los deja vacíos, no se imprimen." />
+                                <WrapPanel Margin="0,0,0,12">
+                                    <StackPanel Margin="0,0,12,0">
+                                        <Label Content="Número de la balanza" Style="{StaticResource FormLabel}" />
+                                        <TextBox Text="{Binding TicketScaleNumber, UpdateSourceTrigger=PropertyChanged}" Width="160" MaxLength="30" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <Label Content="Ubicación" Style="{StaticResource FormLabel}" />
+                                        <TextBox Text="{Binding TicketScaleLocation, UpdateSourceTrigger=PropertyChanged}" Width="320" MaxLength="120" />
+                                    </StackPanel>
+                                </WrapPanel>
+
                                 <WrapPanel>
                                     <Button Content="Guardar" Command="{Binding SaveTicketPrinterCommand}"
                                             Style="{StaticResource SuccessButton}" Margin="0,0,8,0" />

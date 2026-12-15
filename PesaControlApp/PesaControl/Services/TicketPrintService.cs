@@ -19,7 +19,7 @@ public enum TicketPrinterMode
 /// <summary>Resultado de una impresión: si salió el ticket y el mensaje para el operador.</summary>
 public sealed record TicketPrintResult(bool Printed, string Message);
 
-public sealed record TicketPrintSettings(string PrinterName, TicketPrinterMode Mode)
+public sealed record TicketPrintSettings(string PrinterName, TicketPrinterMode Mode, string ScaleNumber = "", string ScaleLocation = "")
 {
     public bool HasPrinter => !string.IsNullOrWhiteSpace(PrinterName);
 }
@@ -33,6 +33,9 @@ public sealed class TicketPrintService
 {
     public const string PrinterNameKey = "ticket_printer_name";
     public const string PrinterModeKey = "ticket_printer_mode";
+    // Número correlativo y ubicación de la balanza: los pide el certificado de pesaje del D.S. MOP 158.
+    public const string ScaleNumberKey = "ticket_scale_number";
+    public const string ScaleLocationKey = "ticket_scale_location";
     private const string HeaderKey = "receiving_company";
     private const string DefaultHeader = "PESACONTROL PRO";
 
@@ -66,7 +69,9 @@ public sealed class TicketPrintService
 
     private static TicketPrintSettings ReadSettings(IReadOnlyDictionary<string, string> dict) => new(
         PrinterName: dict.GetValueOrDefault(PrinterNameKey, ""),
-        Mode: ModeFromConfig(dict.GetValueOrDefault(PrinterModeKey)));
+        Mode: ModeFromConfig(dict.GetValueOrDefault(PrinterModeKey)),
+        ScaleNumber: dict.GetValueOrDefault(ScaleNumberKey, ""),
+        ScaleLocation: dict.GetValueOrDefault(ScaleLocationKey, ""));
 
     public async Task SaveSettingsAsync(TicketPrintSettings settings)
     {
@@ -75,6 +80,8 @@ public sealed class TicketPrintService
         var repo = new Repository<SystemConfig>(ctx);
         await UpsertAsync(repo, PrinterNameKey, settings.PrinterName.Trim());
         await UpsertAsync(repo, PrinterModeKey, ModeToConfig(settings.Mode));
+        await UpsertAsync(repo, ScaleNumberKey, settings.ScaleNumber.Trim());
+        await UpsertAsync(repo, ScaleLocationKey, settings.ScaleLocation.Trim());
     }
 
     /// <summary>Imprime el ticket en la impresora configurada; si no se puede, abre el cuadro de Windows.</summary>
@@ -86,7 +93,7 @@ public sealed class TicketPrintService
 
     private static async Task<TicketPrintResult> PrintAsync(WeighingRecord record, TicketPrintSettings settings, string header)
     {
-        var template = new TicketTemplate { Header = header };
+        var template = new TicketTemplate { Header = header, ScaleNumber = settings.ScaleNumber, ScaleLocation = settings.ScaleLocation };
         string reason;
 
         if (!settings.HasPrinter)

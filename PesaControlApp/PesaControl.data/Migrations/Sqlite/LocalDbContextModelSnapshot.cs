@@ -544,12 +544,20 @@ namespace PesaControl.Data.Migrations.Sqlite
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("AxleGroupLimits")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("AxleGroups")
                         .HasMaxLength(60)
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("CompanyId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("DispatchGuide")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("DriverName")
                         .IsRequired()

@@ -381,6 +381,8 @@ public partial class WeighingViewModel : ObservableObject
     // ── Form fields ────────────────────────────────────────
 
     [ObservableProperty] private string _licensePlate = "";
+    /// <summary>Número de guía de despacho (opcional; lo pide el certificado MOP).</summary>
+    [ObservableProperty] private string _dispatchGuide = "";
     [ObservableProperty] private string _plateCountry = "CL";
     [ObservableProperty] private Product? _selectedProduct;
     [ObservableProperty] private Company? _selectedCompany;
@@ -392,6 +394,7 @@ public partial class WeighingViewModel : ObservableObject
 
         LicensePlate = value.LicensePlate;
         PlateCountry = value.PlateCountry;
+        DispatchGuide = value.DispatchGuide ?? "";
         OperatorName = value.OperatorName;
         DriverName = value.DriverName;
         SelectedProduct = Products.FirstOrDefault(p => p.Id == value.ProductId);
@@ -518,7 +521,8 @@ public partial class WeighingViewModel : ObservableObject
             Status = WeighingStatus.WeighingIn,
             GrossWeight = grossWeight,
             WeightDecimals = scale.WeightDecimals,
-            EntryScaleName = EntryScaleName
+            EntryScaleName = EntryScaleName,
+            DispatchGuide = NormalizedGuide()
         };
         ApplyMopCheck(_currentRecord);
 
@@ -588,6 +592,8 @@ public partial class WeighingViewModel : ObservableObject
             record.IsExitWeightManual = false;
             record.NetWeight = Math.Abs(record.GrossWeight - record.TareWeight);
             record.Status = WeighingStatus.Completed;
+            // En despacho la guía suele conocerse a la salida: se completa si se escribió ahora.
+            if (NormalizedGuide() is { } guide) record.DispatchGuide = guide;
             ApplyMopCheck(record);
 
             await _dataService.UpdateAsync(record);
@@ -639,6 +645,7 @@ public partial class WeighingViewModel : ObservableObject
     private void NewWeighing()
     {
         LicensePlate = "";
+        DispatchGuide = "";
         PlateCountry = "CL";
         OperatorName = _sessionOperatorName;
         DriverName = "";
@@ -749,5 +756,11 @@ public partial class WeighingViewModel : ObservableObject
             ActiveWeighings.Clear();
             foreach (var w in records) ActiveWeighings.Add(w);
         });
+    }
+
+    private string? NormalizedGuide()
+    {
+        var guide = DispatchGuide.Trim();
+        return guide.Length == 0 ? null : guide.Length > 30 ? guide[..30] : guide;
     }
 }

@@ -113,6 +113,11 @@
                         <TextBlock Text="{Binding ExitDate}" Style="{StaticResource DetailValue}" />
                     </Border>
 
+                    <TextBlock Text="Guía de despacho" Style="{StaticResource DetailLabel}" />
+                    <Border Style="{StaticResource DetailField}">
+                        <TextBlock Text="{Binding DispatchGuide}" Style="{StaticResource DetailValue}" />
+                    </Border>
+
                     <TextBlock Text="Control por eje (D.S. MOP 158)" Style="{StaticResource DetailLabel}" />
                     <Border Style="{StaticResource DetailField}">
                         <TextBlock Text="{Binding MopDetail}" Style="{StaticResource DetailValue}" TextWrapping="Wrap" />

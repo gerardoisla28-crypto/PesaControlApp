@@ -47,6 +47,11 @@ public class WeighingRecord : System.ComponentModel.INotifyPropertyChanged
     public string? AxleGroups { get; set; }
     public decimal? LegalMaxKg { get; set; }
     public decimal? OverweightKg { get; set; }
+    /// <summary>Máximo permitido de cada conjunto al pesar, p. ej. "RS:7000 2RD:18000 3RD:25000".</summary>
+    public string? AxleGroupLimits { get; set; }
+
+    /// <summary>Número de la guía de despacho del generador de carga (certificado MOP).</summary>
+    public string? DispatchGuide { get; set; }
 
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     [System.Text.Json.Serialization.JsonIgnore]

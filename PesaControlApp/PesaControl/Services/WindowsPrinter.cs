@@ -89,6 +89,8 @@ public class WindowsPrinter : ITicketPrinter
         sb.AppendLine($"Conductor: {record.DriverName}");
         sb.AppendLine($"Producto:  {record.Product?.Name ?? "-"}");
         sb.AppendLine($"Empresa:   {record.Company?.Name ?? "-"}");
+        foreach (var line in PesaControl.Core.Models.MopCalculator.CertificateHeaderLines(record, template?.ScaleNumber, template?.ScaleLocation))
+            sb.AppendLine(line);
         sb.AppendLine(new string('-', 40));
             sb.AppendLine($"Peso entrada: {record.GrossWeightText,10} kg");
             sb.AppendLine($"Peso salida:  {record.TareWeightText,10} kg");

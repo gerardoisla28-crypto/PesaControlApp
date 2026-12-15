@@ -57,6 +57,32 @@ public class MopRulesTests : IDisposable
     }
 
     [Fact]
+    public void El_ticket_lleva_los_datos_del_certificado()
+    {
+        var limit = MopCalculator.Evaluate(MopSettings.CreateDefault(), "RS 2RD 3RD");
+        var record = new WeighingRecord
+        {
+            MopCode = "690", AxleGroups = "RS 2RD 3RD", LegalMaxKg = limit.LegalMaxKg, OverweightKg = 0,
+            AxleGroupLimits = MopCalculator.FormatGroupLimits(limit), DispatchGuide = "123456",
+            Company = new Company { Name = "Áridos Sur", RUT = "76.123.456-7", Address = "Ruta 5 km 10" }
+        };
+
+        Assert.Equal("RS:7000 2RD:18000 3RD:25000", record.AxleGroupLimits);
+        var lines = MopCalculator.TicketLines(record);
+        Assert.Contains(lines, l => l.Contains("2RD") && l.Contains("18.000 kg"));
+        Assert.Contains(lines, l => l.Contains("no medido"));
+        Assert.Contains("Dentro de norma", lines);
+
+        var header = MopCalculator.CertificateHeaderLines(record, "B-01", "Planta Lampa");
+        Assert.Contains(header, l => l.Contains("76.123.456-7"));
+        Assert.Contains(header, l => l.Contains("Ruta 5 km 10"));
+        Assert.Contains(header, l => l.Contains("123456"));
+        Assert.Contains(header, l => l.Contains("B-01"));
+        Assert.Contains(header, l => l.Contains("Planta Lampa"));
+        Assert.Empty(MopCalculator.CertificateHeaderLines(new WeighingRecord(), "", null));
+    }
+
+    [Fact]
     public async Task La_configuracion_se_guarda_en_el_puesto()
     {
         var db = new DatabaseService(Path.Combine(_dir, "test.db"));
@@ -86,7 +112,7 @@ public class MopRulesTests : IDisposable
             ctx.WeighingRecords.Add(new WeighingRecord
             {
                 TicketNumber = "T-1", StationCode = "T", LicensePlate = "AB1234", WeighInTime = DateTime.Now,
-                GrossWeight = 46_000m, MopCode = "690", AxleGroups = "RS 2RD 3RD", LegalMaxKg = 45_000m, OverweightKg = 1_000m
+                GrossWeight = 46_000m, DispatchGuide = "G-77", AxleGroupLimits = "RS:7000", MopCode = "690", AxleGroups = "RS 2RD 3RD", LegalMaxKg = 45_000m, OverweightKg = 1_000m
             });
             await ctx.SaveChangesAsync();
         }
@@ -95,6 +121,7 @@ public class MopRulesTests : IDisposable
             var saved = ctx.WeighingRecords.Single();
             Assert.True(saved.IsOverweight);
             Assert.Equal(1_000m, saved.OverweightKg);
+            Assert.Equal("G-77", saved.DispatchGuide);
         }
     }
 
