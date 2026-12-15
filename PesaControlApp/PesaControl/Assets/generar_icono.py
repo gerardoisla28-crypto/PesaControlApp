@@ -1,8 +1,10 @@
+# Genera app.ico, product-tile.png y product-logo.png (paleta WeighTruck: índigo + turquesa).
+# Uso: python generar_icono.py <carpeta_salida>
 from PIL import Image, ImageDraw
 import sys
 S=2; N=1024*S
 def s(v): return int(v*S)
-NAVY_T=(0x14,0x3A,0x6B); NAVY_B=(0x08,0x1A,0x33); ORANGE=(0xF7,0x8E,0x1E); WHITE=(255,255,255); DARK=(0x0B,0x22,0x42)
+NAVY_T=(0x3A,0x3E,0x80); NAVY_B=(0x1E,0x20,0x47); ORANGE=(0x4F,0xC3,0xE3); WHITE=(255,255,255); DARK=(0x1B,0x1E,0x25)
 def draw(tile=True):
     img=Image.new("RGBA",(N,N),(0,0,0,0))
     # gradient bg in rounded square

@@ -166,9 +166,12 @@
 
                     <Separator Background="{StaticResource SurfaceLightBrush}"
                                Margin="0,0,0,10" />
-                    <TextBlock Text="{x:Static brand:AppBrand.DevelopedBy}"
+                    <TextBlock Text="Desarrollado por"
                                Foreground="{StaticResource TextMutedBrush}"
-                               FontSize="11" HorizontalAlignment="Center" />
+                               FontSize="10" HorizontalAlignment="Center" />
+                    <Image Source="Assets/pm7-logo-light.png" Width="120" Margin="0,5,0,4"
+                           HorizontalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"
+                           ToolTip="{x:Static brand:AppBrand.DevelopedBy}" />
                     <TextBlock Text="{x:Static brand:AppBrand.VersionLabel}"
                                Foreground="{StaticResource TextMutedBrush}"
                                FontSize="11" HorizontalAlignment="Center" />
@@ -244,7 +247,7 @@
                         </TextBlock>
                         <Button Content="Ver pasos" Command="{Binding ShowDetailsCommand}"
                                 ToolTip="Muestra todos los pasos a seguir y el historial de avisos"
-                                Background="White" Foreground="{StaticResource TextPrimaryBrush}"
+                                Background="White" Foreground="#1F2937"
                                 BorderThickness="0" FontWeight="Bold" Padding="14,7" Margin="0,0,8,0" Cursor="Hand" />
                         <Button Content="Ocultar" Command="{Binding DismissCommand}"
                                 ToolTip="Oculta este aviso hasta el próximo error (queda en el historial)"

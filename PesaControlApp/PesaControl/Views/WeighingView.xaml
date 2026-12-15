@@ -11,11 +11,11 @@
 
     <UserControl.Resources>
         <!-- Colores del visor de peso: alto contraste para leerlo de lejos -->
-        <SolidColorBrush x:Key="VisorBgBrush" Color="#0F172A" />
+        <SolidColorBrush x:Key="VisorBgBrush" Color="#14171C" />
         <SolidColorBrush x:Key="VisorLabelBrush" Color="#CBD5E1" />
-        <SolidColorBrush x:Key="VisorStableBrush" Color="#4ADE80" />
+        <SolidColorBrush x:Key="VisorStableBrush" Color="#4FC3E3" />
         <SolidColorBrush x:Key="VisorMovingBrush" Color="#FBBF24" />
-        <SolidColorBrush x:Key="VisorOffBrush" Color="#475569" />
+        <SolidColorBrush x:Key="VisorOffBrush" Color="#4A5060" />
 
         <!-- Etiqueta sobre cada campo del formulario -->
         <Style x:Key="FieldLabel" TargetType="TextBlock">
