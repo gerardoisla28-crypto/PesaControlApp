@@ -10,6 +10,6 @@ namespace PesaControl.Core.Licensing;
 internal static class LicensePublicKey
 {
     // KEY-BEGIN
-    public const string Spki = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAPO9zCRIVzeDqofjE26ioJf3fYxq9aWmElo8zR6GhDvd1YvN0+XUMHplZON0WRHN3gcriw9lfFyyf2JyFzNiYQ==";
+    public const string Spki = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEE83DXHqVknGdqTovj0oPyHTR8xCTGPRJdmef+krXt1CUYiNAtOqMoayOhGX766f4Y2Pck8sInUNiI163/CSL7Q==";
     // KEY-END
 }
