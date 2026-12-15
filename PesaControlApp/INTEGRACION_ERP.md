@@ -2,11 +2,50 @@
 
 PesaControl **sí puede integrarse con cualquier ERP**. La forma estándar en la industria del pesaje es que la romana no hable directo con el ERP: el software de pesaje guarda el pesaje con su ticket y después lo entrega al ERP, que registra la recepción (compra) o el despacho (venta) contra su propio documento.
 
-Este documento deja definido **cómo** se hará, para no improvisar cuando llegue el primer cliente con ERP. Hoy (2026-12-15) no hay ningún cliente con ERP y no hay código de integración; lo que existe y lo que falta está en la sección 2.
+Este documento deja definido **cómo** se hace, para no improvisar cuando llegue el primer cliente con ERP. **SAP ya está programado** como módulo de pago (sección 0); los demás ERP siguen el plan de las secciones 2 a 6.
 
 Investigación de mercado y fuentes: documento "ERPs para integrar PesaControl" (2026-12-15).
 
 ---
+
+## 0. Módulo SAP (de pago, ya programado)
+
+Se vende aparte: cada equipo necesita una **clave de activación** firmada por el fabricante. Sin clave, la pestaña Configuración › SAP solo muestra el código del equipo y el campo para pegar la clave; Pesaje y Catálogos no cambian.
+
+### Qué hace
+
+| Edición | Recepción | Despacho |
+|---|---|---|
+| SAP Business One (Service Layer `/b1s/v1`) | Entrada de mercancías (`PurchaseDeliveryNotes`) contra la orden de compra (`BaseType 22`) o, sin orden, con los códigos SAP de proveedor y material | Entrega (`DeliveryNotes`) contra el pedido de cliente (`BaseType 17`) o con los códigos SAP |
+| SAP S/4HANA (OData v2 estándar) | Documento de material (`API_MATERIAL_DOCUMENT_SRV`): movimiento 101 contra la posición de la orden de compra (`API_PURCHASEORDER_PROCESS_SRV`) o 501 sin orden | Cantidad pesada en la entrega de salida y contabilización de la salida (`API_OUTBOUND_DELIVERY_SRV;v=0002`, `PostGoodsIssue`). Necesita el número de la entrega |
+
+- El ticket va en `NumAtCard` (B1) o en el texto de cabecera del documento de material (S/4) y sirve para **no duplicar**: antes de crear se busca si ya existe.
+- El envío es en segundo plano (`SapModuleViewModel`, cada minuto y al completar un pesaje) con la cola `ErpExports` (`ErpOutboxService`): reintentos con espera creciente (1 min a 12 h); los errores de datos (orden cerrada, código que no existe) pasan a **Revisar** sin reintentar. El pesaje nunca espera a SAP.
+- Los errores se ven en la franja de avisos (área "SAP") y en Configuración › SAP › Cola de envíos, con **Reintentar** y **Descartar**.
+- Un pesaje anulado después de enviarse deja un aviso para anular el documento a mano en SAP.
+- Contraseña cifrada con DPAPI; solo `https://`; certificado propio aceptado solo por su huella SHA-256 (nunca se desactiva la verificación).
+
+### Dónde se ve
+
+- **Configuración › SAP**: activación, edición (B1 o S/4), servidor, usuario, unidad (kg o t), almacén (B1) o centro y almacén (S/4), recepciones y/o despachos, probar conexión y cola.
+- **Pesaje**: «Movimiento SAP» (Recepción / Despacho, se recuerda entre pesajes) y N° de orden de compra, pedido (B1) o entrega (S/4). Ambos se pueden completar a la salida.
+- **Catálogos**: código SAP del material (producto) y del proveedor o cliente (empresa).
+- **Registros › detalle**: movimiento y documento SAP.
+
+### Vender y activar
+
+1. **Una sola vez, en el PC del fabricante:** `dotnet run --project PesaControl.LicenseTool -- keygen` crea `%USERPROFILE%\PesaControl-Licencias\clave-privada.pem` y escribe la clave pública en `PesaControl.core/Licensing/LicensePublicKey.cs`. Se compila y se sube ese archivo; **la privada nunca va a GitHub ni al cliente** (está en `.gitignore`) y hay que respaldarla: si se pierde, todas las claves emitidas deben reemitirse con una nueva.
+2. El cliente abre Configuración › SAP, copia el **código de este equipo** (huella del identificador de Windows) y lo envía.
+3. `dotnet run --project PesaControl.LicenseTool -- emitir --modulo sap --equipo XXXX-XXXX-XXXX-XXXX --cliente "Nombre" [--vence 2027-12-31]` imprime la clave (`PC1.…`) y la anota en `emitidas.csv`.
+4. El cliente la pega y pulsa **Activar**. Se comprueba sin conexión: firma, módulo, equipo y vencimiento.
+
+Notas: la clave queda atada al equipo; al reinstalar Windows cambia el código y hay que emitir otra. Con una suscripción anual se usa `--vence`. La protección impide copiar la clave a otro equipo, pero no resiste a quien modifique el programa (como cualquier licencia sin servidor).
+
+### Puesta en marcha con un cliente SAP
+
+- Pedir al equipo SAP: URL del Service Layer (B1) o del sistema S/4, usuario técnico con permisos para esos documentos (en S/4, los roles de comunicación de las tres API), base de datos de la empresa (B1) o mandante, centro y almacén (S/4), y la huella del certificado si es propio.
+- Probar primero en su ambiente de pruebas: los conectores se probaron contra respuestas simuladas, no contra un SAP real. En S/4 confirmar que la entrega admite cambiar la cantidad (`ActualDeliveryQuantity`) sin picking de almacén; si usan gestión de almacenes, el despacho debe ajustarse.
+- Cargar los códigos SAP en Catálogos (o trabajar siempre con N° de orden o pedido).
 
 ## 1. Qué ERP se esperan (Chile)
 
@@ -49,12 +88,9 @@ Se avanza de nivel solo cuando un cliente lo necesita. Cada nivel reutiliza el a
 
 | Falta | Por qué |
 |---|---|
-| Tipo de movimiento: recepción o despacho | El ERP crea documentos distintos para cada uno. Hoy el neto es `|bruto − tara|` y no se guarda la dirección |
-| Referencia del documento del ERP: orden de compra, pedido de venta o número de entrega | Sin ella el ERP no sabe contra qué documento registrar el peso |
-| Código ERP de producto (`Product.ErpCode`) y de empresa (`Company.ErpCode`) | Los nombres no siempre coinciden con el maestro del ERP; el RUT ayuda para empresas, pero no para productos |
-| Unidad de medida destino (kg o t) | Cada ERP tiene la suya |
-| Estado de envío al ERP por pesaje | Saber qué se envió, qué falló y reintentar |
-| Servicio de exportación automática y pantalla Configuración › ERP | Nivel 1 |
+| Exportación automática a carpeta (nivel 1, `FolderErpConnector`) | Para ERP distintos de SAP. Se agrega como otra implementación de `IErpConnector` sobre la misma cola |
+
+Ya hechos con el módulo SAP (migración `AddSapIntegration`): tipo de movimiento (`WeighingRecord.MovementType`), documento del ERP (`ErpDocumentRef`), códigos ERP (`Product.ErpCode`, `Company.ErpCode`), unidad, cola de envíos `ErpExports` y la interfaz `IErpConnector`.
 
 ## 3. Contrato del archivo (nivel 1)
 
@@ -123,13 +159,13 @@ schemaVersion;event;stationCode;ticketNumber;movementType;erpDocumentRef;dispatc
 
 Si un ERP exige otro orden o nombres de columna, se resuelve con una **plantilla de columnas** en la configuración, no con código.
 
-## 4. Diseño previsto en el código
+## 4. Diseño en el código
 
-Para que el día que se construya encaje con lo que hay:
+Construido para SAP (sección 0); otro ERP se agrega así:
 
-- `PesaControl.core/Models/ErpSettings.cs`: modo (Desactivado / Carpeta / Conector), carpeta, formato, tipo de conector, URL, usuario, secreto protegido con `SecretProtector`, unidad.
-- `PesaControl.core/Models/ErpExport.cs` (tabla `ErpExports`, en el almacén local): `WeighingRecordId`, `Event`, `Status` (Pending / Sent / Failed / Acknowledged), `Attempts`, `LastError`, `ExternalDocumentId`, `CreatedAt`, `SentAt`. Separada de `SyncStatus`.
-- `PesaControl.data/Services/Erp/IErpConnector.cs`:
+- Configuración: como `SapSettings` (claves `sap_*` en SystemConfigs, contraseña con `SecretProtector`).
+- `ErpExport` (tabla `ErpExports`, almacén local): `WeighingRecordId`, `Target`, `Event`, `Status` (Pending / Sent / Failed / NeedsReview / Discarded), `Attempts`, `NextAttemptAt`, `LastError`, `ExternalDocument`. Separada de `SyncStatus`.
+- `PesaControl.data/Services/Erp/IErpConnector.cs` (simplificado):
   ```csharp
   public interface IErpConnector
   {
@@ -138,9 +174,9 @@ Para que el día que se construya encaje con lo que hay:
       Task<ErpTestResult> TestConnectionAsync(CancellationToken ct);
   }
   ```
-  Implementaciones: `FolderErpConnector` (nivel 1) y, por cliente, `SapB1ServiceLayerConnector`, `SoftlandApiConnector`, etc.
-- `ErpOutboxService`: al completar, corregir o anular un pesaje encola un `ErpExport`; un temporizador en segundo plano envía los pendientes con reintentos y espera creciente. Nunca en el hilo de la interfaz y nunca bloqueando el pesaje.
-- Configuración › ERP: elegir modo, probar conexión, ver la cola (pendientes, fallidos) y reenviar.
+  Hechas: `SapB1Connector`, `SapS4Connector`. Por hacer cuando haga falta: `FolderErpConnector`, `SoftlandApiConnector`, etc.
+- `ErpOutboxService`: encola al completar un pesaje y envía los pendientes con reintentos y espera creciente. Nunca en el hilo de la interfaz y nunca bloqueando el pesaje.
+- Si el nuevo ERP también se vende aparte, se agrega su nombre en `PaidModules` y se emite con `--modulo`.
 - Errores visibles en la franja de alertas de la app y en el registro.
 - Migraciones en SQLite y PostgreSQL, como el resto del modelo.
 
@@ -161,15 +197,15 @@ Para que el día que se construya encaje con lo que hay:
 
 ## 6. Notas por ERP
 
-### SAP Business One
+### SAP Business One (programado, ver sección 0)
 - API: **Service Layer** (REST/JSON, sesión con `POST /b1s/v1/Login`).
 - Recepción: `PurchaseDeliveryNotes` (Entrada de mercancías, pedido de compra como base con `BaseType = 22`, `BaseEntry`, `BaseLine`).
 - Despacho: `DeliveryNotes` (Entrega, pedido de venta como base con `BaseType = 17`).
 - Proveedor/cliente: `CardCode`; producto: `ItemCode`; el neto va en `Quantity` según la unidad del artículo.
 - Alternativa sin API: campos de usuario (UDF) + importación con DTW (Data Transfer Workbench) desde el CSV.
 
-### SAP S/4HANA / ECC
-- Lo integra normalmente el equipo SAP del cliente: OData (S/4), RFC/BAPI (ECC, p. ej. entrada de mercancía con `BAPI_GOODSMVT_CREATE`) o su middleware (PI/PO, Integration Suite).
+### SAP S/4HANA (programado, ver sección 0) / ECC
+- S/4HANA: conector propio por las API OData estándar. ECC (versión antigua) no tiene esas API: lo integra el equipo SAP del cliente: OData (S/4), RFC/BAPI (ECC, p. ej. entrada de mercancía con `BAPI_GOODSMVT_CREATE`) o su middleware (PI/PO, Integration Suite).
 - PesaControl entrega la carpeta del nivel 1 o, si lo piden, expone los pesajes; ellos los consumen.
 
 ### Softland ERP

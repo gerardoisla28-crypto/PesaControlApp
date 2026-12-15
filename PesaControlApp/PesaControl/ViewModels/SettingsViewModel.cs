@@ -30,6 +30,8 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     [ObservableProperty] private ModulesViewModel? _modules;
     /// <summary>Pestaña Ejes y MOP: grupos de eje, peso total máximo y rodados.</summary>
     public MopSettingsViewModel MopVM { get; }
+    /// <summary>Pestaña SAP (módulo de pago). La asigna el panel principal, que comparte el módulo con Pesaje y Catálogos.</summary>
+    [ObservableProperty] private SapSettingsViewModel? _sapVM;
 
     public SettingsViewModel(DatabaseService db, ScaleManager? scaleManager = null, WeighingViewModel? weighingVm = null, ExportImportService? exportImport = null, User? currentUser = null)
     {
@@ -271,8 +273,9 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     private const int NetworkTabIndex = 2;
     private const int ControlTabIndex = 5;
     private const int TicketsTabIndex = 6;
+    private const int SapTabIndex = 8;
 
-    private static readonly int[] TrackedTabs = [ScalesTabIndex, StationTabIndex, NetworkTabIndex, ControlTabIndex, TicketsTabIndex];
+    private static readonly int[] TrackedTabs = [ScalesTabIndex, StationTabIndex, NetworkTabIndex, ControlTabIndex, TicketsTabIndex, SapTabIndex];
 
     private bool IsTabDirty(int tab) => tab switch
     {
@@ -281,6 +284,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         StationTabIndex => StationCodeDirty || StableWeightTimeoutDirty || Modules?.HasChanges == true,
         NetworkTabIndex => NetworkDirty,
         ControlTabIndex => ControlsVM?.HasUnsavedChanges == true,
+        SapTabIndex => SapVM?.HasChanges == true,
         _ => false
     };
 
@@ -291,6 +295,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         NetworkTabIndex => "Red",
         ControlTabIndex => ControlsVM?.UnsavedChangesDescription ?? "Control",
         TicketsTabIndex => "Tickets",
+        SapTabIndex => "SAP",
         _ => ""
     };
 
@@ -318,6 +323,8 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
                 return ControlsVM is null || await ControlsVM.SaveChangesAsync();
             case TicketsTabIndex:
                 return await TrySaveTicketPrinterAsync();
+            case SapTabIndex:
+                return SapVM is null || await SapVM.TrySaveAsync();
             default:
                 return true;
         }
@@ -347,6 +354,9 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
                 break;
             case TicketsTabIndex:
                 ApplyTicketPrinterSettings(_savedTicketSettings);
+                break;
+            case SapTabIndex:
+                SapVM?.Discard();
                 break;
         }
     }
@@ -607,6 +617,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     private async Task LoadConfigAsync()
     {
         await MopVM.LoadAsync();
+        if (SapVM is not null) await SapVM.LoadAsync();
         var ctx = _db.CreateContext();
         var repo = new Repository<SystemConfig>(ctx);
         var configs = await repo.GetAllAsync();

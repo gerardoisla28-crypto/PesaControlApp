@@ -118,6 +118,13 @@
                         <TextBlock Text="{Binding DispatchGuide}" Style="{StaticResource DetailValue}" />
                     </Border>
 
+                    <TextBlock Text="SAP" Style="{StaticResource DetailLabel}"
+                               Visibility="{Binding HasSapData, Converter={StaticResource BoolToVis}}" />
+                    <Border Style="{StaticResource DetailField}"
+                            Visibility="{Binding HasSapData, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding SapDetail}" Style="{StaticResource DetailValue}" TextWrapping="Wrap" />
+                    </Border>
+
                     <TextBlock Text="Control por eje (D.S. MOP 158)" Style="{StaticResource DetailLabel}" />
                     <Border Style="{StaticResource DetailField}">
                         <TextBlock Text="{Binding MopDetail}" Style="{StaticResource DetailValue}" TextWrapping="Wrap" />

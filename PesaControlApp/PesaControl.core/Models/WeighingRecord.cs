@@ -8,6 +8,17 @@ public enum WeighingStatus
     Cancelled
 }
 
+/// <summary>Qué movimiento de inventario representa el pesaje en el ERP.</summary>
+public enum MovementType
+{
+    /// <summary>No se indicó (pesajes anteriores o puestos sin integración).</summary>
+    None,
+    /// <summary>Recepción: entra material (compra a un proveedor).</summary>
+    Receipt,
+    /// <summary>Despacho: sale material (venta a un cliente).</summary>
+    Dispatch
+}
+
 public enum SyncStatus
 {
     // Creado o modificado en este puesto y aún no confirmado por el servidor central.
@@ -52,6 +63,11 @@ public class WeighingRecord : System.ComponentModel.INotifyPropertyChanged
 
     /// <summary>Número de la guía de despacho del generador de carga (certificado MOP).</summary>
     public string? DispatchGuide { get; set; }
+
+    /// <summary>Recepción o despacho (integración con ERP).</summary>
+    public MovementType MovementType { get; set; } = MovementType.None;
+    /// <summary>Documento del ERP contra el que se registra el peso: orden de compra en recepción, pedido o entrega en despacho.</summary>
+    public string? ErpDocumentRef { get; set; }
 
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     [System.Text.Json.Serialization.JsonIgnore]

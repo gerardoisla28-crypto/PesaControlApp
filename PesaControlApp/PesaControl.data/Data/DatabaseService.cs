@@ -359,6 +359,77 @@ public class DatabaseService
         await context.SaveChangesAsync();
     }
 
+    // ── Módulo SAP ──────────────────────────────────────────
+
+    public const string SapLicenseKey = "license_sap";
+    private const string SapPrefix = "sap_";
+
+    public async Task<SapSettings> GetSapSettingsAsync()
+    {
+        await using var context = CreateContext();
+        var values = await context.SystemConfigs
+            .Where(c => c.Key.StartsWith(SapPrefix))
+            .ToDictionaryAsync(c => c.Key, c => c.Value);
+
+        string Text(string name) => values.TryGetValue(SapPrefix + name, out var v) ? v ?? "" : "";
+        bool Flag(string name, bool fallback) => values.TryGetValue(SapPrefix + name, out var v) ? v == "1" : fallback;
+
+        return new SapSettings
+        {
+            Enabled = Flag("enabled", false),
+            Edition = Enum.TryParse<SapEdition>(Text("edition"), out var edition) ? edition : SapEdition.BusinessOne,
+            ServiceUrl = Text("url"),
+            CompanyDb = Text("company_db"),
+            Client = Text("client"),
+            UserName = Text("user"),
+            Password = Security.SecretProtector.Unprotect(Text("password")),
+            WarehouseCode = Text("warehouse"),
+            Plant = Text("plant"),
+            StorageLocation = Text("storage_location"),
+            Unit = Enum.TryParse<SapQuantityUnit>(Text("unit"), out var unit) ? unit : SapQuantityUnit.Kilograms,
+            CertificateThumbprint = Text("cert_sha256"),
+            SendReceipts = Flag("send_receipts", true),
+            SendDispatches = Flag("send_dispatches", true)
+        };
+    }
+
+    public async Task SaveSapSettingsAsync(SapSettings settings)
+    {
+        var values = new Dictionary<string, string>
+        {
+            ["enabled"] = settings.Enabled ? "1" : "0",
+            ["edition"] = settings.Edition.ToString(),
+            ["url"] = settings.ServiceUrl.Trim(),
+            ["company_db"] = settings.CompanyDb.Trim(),
+            ["client"] = settings.Client.Trim(),
+            ["user"] = settings.UserName.Trim(),
+            ["password"] = Security.SecretProtector.Protect(settings.Password),
+            ["warehouse"] = settings.WarehouseCode.Trim(),
+            ["plant"] = settings.Plant.Trim(),
+            ["storage_location"] = settings.StorageLocation.Trim(),
+            ["unit"] = settings.Unit.ToString(),
+            ["cert_sha256"] = settings.CertificateThumbprint.Trim(),
+            ["send_receipts"] = settings.SendReceipts ? "1" : "0",
+            ["send_dispatches"] = settings.SendDispatches ? "1" : "0"
+        };
+        foreach (var (name, value) in values)
+        {
+            if (value.Length > MaxConfigValueLength)
+                throw new ArgumentException($"El valor de {name} es demasiado largo ({value.Length} de {MaxConfigValueLength} caracteres).");
+        }
+
+        await using var context = CreateContext();
+        var rows = await context.SystemConfigs.Where(c => c.Key.StartsWith(SapPrefix)).ToListAsync();
+        foreach (var (name, value) in values)
+        {
+            var key = SapPrefix + name;
+            var row = rows.FirstOrDefault(r => r.Key == key);
+            if (row is null) context.SystemConfigs.Add(new SystemConfig { Key = key, Value = value });
+            else row.Value = value;
+        }
+        await context.SaveChangesAsync();
+    }
+
     // ── Preferencias numéricas de este puesto ──────────────
 
     public async Task<int> GetIntAsync(string key, int defaultValue)

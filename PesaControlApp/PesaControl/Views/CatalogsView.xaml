@@ -223,6 +223,11 @@
                                 <Run Text="Nombre" /><Run Text=" *" Foreground="{StaticResource AccentRedBrush}" />
                             </TextBlock>
                             <TextBox Text="{Binding EditProductName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+                            <StackPanel Visibility="{Binding Sap.IsActive, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                <TextBlock Text="Código SAP del material" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding EditProductErpCode, UpdateSourceTrigger=PropertyChanged}" MaxLength="50" Margin="0,0,0,10"
+                                         ToolTip="ItemCode (Business One) o número de material (S/4HANA). Necesario si el pesaje no indica orden de compra o pedido." />
+                            </StackPanel>
                             <CheckBox Content="Activo" IsChecked="{Binding EditProductIsActive}" Margin="0,0,0,2"
                                       ToolTip="Los inactivos dejan de ofrecerse al pesar, pero se conservan en el historial" />
                             <TextBlock Text="* Obligatorio" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,8,0,12" />
@@ -324,6 +329,11 @@
                                 <TextBox Text="{Binding EditCompanyAddress}" Margin="0,0,0,10" />
                                 <TextBlock Text="Teléfono" Style="{StaticResource FieldLabel}" />
                                 <TextBox Text="{Binding EditCompanyPhone}" Margin="0,0,0,10" />
+                                <StackPanel Visibility="{Binding Sap.IsActive, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                    <TextBlock Text="Código SAP (proveedor o cliente)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding EditCompanyErpCode, UpdateSourceTrigger=PropertyChanged}" MaxLength="50" Margin="0,0,0,10"
+                                             ToolTip="CardCode (Business One) o número de proveedor/cliente (S/4HANA). Necesario si el pesaje no indica orden de compra o pedido." />
+                                </StackPanel>
                                 <CheckBox Content="Activa" IsChecked="{Binding EditCompanyIsActive}" Margin="0,0,0,2"
                                           ToolTip="Las inactivas dejan de ofrecerse al pesar, pero se conservan en el historial" />
                                 <TextBlock Text="* Obligatorio" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,8,0,12" />

@@ -1,0 +1,161 @@
+<UserControl x:Class="PesaControl.UI.Views.SapSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="700" d:DesignWidth="900"
+             Foreground="{StaticResource TextPrimaryBrush}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,8,15,0">
+
+            <!-- Activación (módulo de pago) -->
+            <Border Style="{StaticResource CardPanel}">
+                <StackPanel>
+                    <TextBlock Text="Integración con SAP" Style="{StaticResource SectionTitle}" />
+                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,10" Foreground="{StaticResource TextSecondaryBrush}"
+                               Text="Módulo opcional que se contrata aparte. Envía cada pesaje completado a SAP como entrada de mercancías (recepción) o entrega (despacho). Si SAP no responde, el pesaje se guarda igual y se envía cuando vuelva." />
+
+                    <TextBlock Text="{Binding LicenseText}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                    <Label Content="Código de este equipo" Style="{StaticResource FormLabel}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBox Text="{Binding Module.MachineCode, Mode=OneWay}" IsReadOnly="True" Width="220"
+                                 FontFamily="Consolas" FontSize="15" />
+                        <Button Content="Copiar" Command="{Binding CopyMachineCodeCommand}" Style="{StaticResource SmallButton}"
+                                Margin="8,0,0,0" ToolTip="Envíe este código a su proveedor para recibir la clave de activación" />
+                    </StackPanel>
+
+                    <Label Content="Clave de activación" Style="{StaticResource FormLabel}" />
+                    <TextBox Text="{Binding ActivationKey, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="False"
+                             MinHeight="48" MaxWidth="640" HorizontalAlignment="Stretch" FontFamily="Consolas" FontSize="12"
+                             ToolTip="Pegue aquí la clave que le envió su proveedor (empieza con PC1.)" />
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button Content="Activar" Command="{Binding ActivateCommand}" Style="{StaticResource SuccessButton}" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding ActivationMessage}" Style="{StaticResource StatusMessage}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- Conexión: solo con el módulo activado -->
+            <Border Style="{StaticResource CardPanel}" Margin="0,10,0,0"
+                    Visibility="{Binding IsLicensed, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <TextBlock Text="Conexión" Style="{StaticResource SectionTitle}" />
+
+                    <CheckBox Content="Enviar los pesajes completados a SAP" IsChecked="{Binding Enabled}" Margin="0,0,0,10" />
+
+                    <Label Content="Edición de SAP" Style="{StaticResource FormLabel}" />
+                    <ComboBox ItemsSource="{Binding EditionNames}" SelectedIndex="{Binding EditionIndex}"
+                              MinWidth="300" MaxWidth="420" HorizontalAlignment="Left" Margin="0,0,0,8" />
+
+                    <Label Content="Dirección del servidor" Style="{StaticResource FormLabel}" />
+                    <TextBox Text="{Binding ServiceUrl, UpdateSourceTrigger=PropertyChanged}" MaxWidth="420" HorizontalAlignment="Stretch"
+                             ToolTip="Business One: https://servidor:50000 · S/4HANA: https://servidor (sin /sap/opu/…)" />
+
+                    <WrapPanel Margin="0,8,0,0">
+                        <StackPanel Margin="0,0,12,0" Visibility="{Binding IsBusinessOne, Converter={StaticResource BoolToVis}}">
+                            <Label Content="Base de datos de la empresa (CompanyDB)" Style="{StaticResource FormLabel}" />
+                            <TextBox Text="{Binding CompanyDb, UpdateSourceTrigger=PropertyChanged}" Width="220" MaxLength="100" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,0" Visibility="{Binding IsS4, Converter={StaticResource BoolToVis}}">
+                            <Label Content="Mandante (sap-client)" Style="{StaticResource FormLabel}" />
+                            <TextBox Text="{Binding Client, UpdateSourceTrigger=PropertyChanged}" Width="100" MaxLength="3" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,0">
+                            <Label Content="Usuario" Style="{StaticResource FormLabel}" />
+                            <TextBox Text="{Binding UserName, UpdateSourceTrigger=PropertyChanged}" Width="180" MaxLength="100" />
+                        </StackPanel>
+                        <StackPanel>
+                            <Label Content="Contraseña" Style="{StaticResource FormLabel}" />
+                            <PasswordBox x:Name="SapPassword" Width="180" PasswordChanged="SapPassword_PasswordChanged" />
+                        </StackPanel>
+                    </WrapPanel>
+
+                    <Label Content="Huella SHA-256 del certificado (solo si el servidor usa un certificado propio)" Style="{StaticResource FormLabel}" Margin="0,8,0,0" />
+                    <TextBox Text="{Binding CertificateThumbprint, UpdateSourceTrigger=PropertyChanged}" MaxWidth="640" HorizontalAlignment="Stretch"
+                             FontFamily="Consolas" FontSize="12"
+                             ToolTip="Pídala al administrador de SAP. Vacío: solo se aceptan certificados de confianza de Windows." />
+
+                    <TextBlock Text="Envío" FontWeight="Bold" Margin="0,14,0,2" />
+                    <WrapPanel>
+                        <CheckBox Content="Recepciones (entrada de mercancías)" IsChecked="{Binding SendReceipts}" Margin="0,0,16,0" />
+                        <CheckBox Content="Despachos (entrega)" IsChecked="{Binding SendDispatches}" />
+                    </WrapPanel>
+                    <WrapPanel Margin="0,8,0,0">
+                        <StackPanel Margin="0,0,12,0">
+                            <Label Content="Unidad de la cantidad en SAP" Style="{StaticResource FormLabel}" />
+                            <ComboBox ItemsSource="{Binding UnitNames}" SelectedIndex="{Binding UnitIndex}" Width="160" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,0" Visibility="{Binding IsBusinessOne, Converter={StaticResource BoolToVis}}">
+                            <Label Content="Almacén (sin orden o pedido)" Style="{StaticResource FormLabel}" />
+                            <TextBox Text="{Binding WarehouseCode, UpdateSourceTrigger=PropertyChanged}" Width="140" MaxLength="20" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,0" Visibility="{Binding IsS4, Converter={StaticResource BoolToVis}}">
+                            <Label Content="Centro (Plant)" Style="{StaticResource FormLabel}" />
+                            <TextBox Text="{Binding Plant, UpdateSourceTrigger=PropertyChanged}" Width="100" MaxLength="4" />
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding IsS4, Converter={StaticResource BoolToVis}}">
+                            <Label Content="Almacén (Storage Location)" Style="{StaticResource FormLabel}" />
+                            <TextBox Text="{Binding StorageLocation, UpdateSourceTrigger=PropertyChanged}" Width="100" MaxLength="4" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <TextBlock TextWrapping="Wrap" Margin="0,6,0,10" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
+                               Text="En Pesaje se elige si es recepción o despacho y se escribe el número de la orden de compra o del pedido. Los códigos SAP de productos y empresas se cargan en Catálogos." />
+
+                    <WrapPanel>
+                        <Button Content="Guardar" Command="{Binding SaveCommand}" Style="{StaticResource SuccessButton}" Margin="0,0,8,0" />
+                        <Button Content="Probar conexión" Command="{Binding TestConnectionCommand}" Style="{StaticResource PrimaryButton}" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Message}" Style="{StaticResource StatusMessage}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- Cola de envíos -->
+            <Border Style="{StaticResource CardPanel}" Margin="0,10,0,0"
+                    Visibility="{Binding IsLicensed, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <TextBlock Text="Cola de envíos" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="{Binding Module.QueueSummary}" Margin="0,0,0,8" Foreground="{StaticResource TextSecondaryBrush}" />
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button Content="Enviar ahora" Command="{Binding Module.SendNowCommand}" Style="{StaticResource SmallSuccessButton}" Margin="0,0,8,0" />
+                        <Button Content="Actualizar" Command="{Binding Module.RefreshQueueCommand}" Style="{StaticResource SmallButton}" />
+                    </WrapPanel>
+                    <DataGrid ItemsSource="{Binding Module.Queue}" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserAddRows="False" HeadersVisibility="Column" MaxHeight="360"
+                              x:Name="QueueGrid">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Ticket" Binding="{Binding Ticket}" Width="150" />
+                            <DataGridTextColumn Header="Movimiento" Binding="{Binding Movement}" Width="100" />
+                            <DataGridTextColumn Header="Fecha" Binding="{Binding CreatedAt, StringFormat=dd-MM-yyyy HH:mm}" Width="130" />
+                            <DataGridTextColumn Header="Estado" Binding="{Binding StatusText}" Width="160" />
+                            <DataGridTextColumn Header="Documento SAP o error" Binding="{Binding Detail}" Width="*">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTemplateColumn Header="" Width="190" MinWidth="190">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="Reintentar" Style="{StaticResource SmallWarningButton}" Margin="0,0,6,0"
+                                                    Visibility="{Binding CanRetry, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.Module.RetryCommand, ElementName=QueueGrid}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Content="Descartar" Style="{StaticResource SmallDangerButton}"
+                                                    Visibility="{Binding CanDiscard, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.Module.DiscardCommand, ElementName=QueueGrid}"
+                                                    CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

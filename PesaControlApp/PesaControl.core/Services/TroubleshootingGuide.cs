@@ -53,6 +53,13 @@ public static class TroubleshootingGuide
                 "Compruebe que el disco tenga espacio libre.",
                 "Cierre y vuelva a abrir el programa. Si el error persiste, no siga pesando hasta hablar con soporte."
             ];
+        else if (a.Contains("sap"))
+            steps =
+            [
+                "Los pesajes quedan guardados en PesaControl; solo está pendiente su envío a SAP, que se reintenta solo.",
+                "En Configuración › SAP pulse «Probar conexión»: si falla, revise que el servidor SAP esté encendido y que este equipo tenga red.",
+                "Si el aviso habla de un dato (orden cerrada, código que no existe), corrija el dato en Catálogos o en SAP y pulse «Reintentar» en la cola de envíos."
+            ];
         else if (a.Contains("seguridad"))
             steps =
             [
