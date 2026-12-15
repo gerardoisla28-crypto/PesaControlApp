@@ -122,6 +122,10 @@ namespace PesaControl.Data.Migrations.Sqlite
                         .HasMaxLength(300)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ErpCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 
@@ -236,6 +240,59 @@ namespace PesaControl.Data.Migrations.Sqlite
                     b.ToTable("DvrConfigs", (string)null);
                 });
 
+            modelBuilder.Entity("PesaControl.Core.Models.ErpExport", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Event")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExternalDocument")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("NextAttemptAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("WeighingRecordId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WeighingRecordId");
+
+                    b.HasIndex("Status", "NextAttemptAt");
+
+                    b.ToTable("ErpExports", (string)null);
+                });
+
             modelBuilder.Entity("PesaControl.Core.Models.Operator", b =>
                 {
                     b.Property<int>("Id")
@@ -269,6 +326,10 @@ namespace PesaControl.Data.Migrations.Sqlite
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("ErpCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
@@ -568,6 +629,10 @@ namespace PesaControl.Data.Migrations.Sqlite
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ErpDocumentRef")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ExitScaleName")
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
@@ -592,6 +657,13 @@ namespace PesaControl.Data.Migrations.Sqlite
                     b.Property<string>("MopCode")
                         .HasMaxLength(10)
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("MovementType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("None");
 
                     b.Property<decimal>("NetWeight")
                         .HasColumnType("decimal(18,3)");
@@ -699,6 +771,17 @@ namespace PesaControl.Data.Migrations.Sqlite
                         .IsRequired();
 
                     b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("PesaControl.Core.Models.ErpExport", b =>
+                {
+                    b.HasOne("PesaControl.Core.Models.WeighingRecord", "WeighingRecord")
+                        .WithMany()
+                        .HasForeignKey("WeighingRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("WeighingRecord");
                 });
 
             modelBuilder.Entity("PesaControl.Core.Models.Operator", b =>

@@ -733,6 +733,11 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+
+            <!-- TAB: SAP (módulo de pago; índice 8, después de Ejes y MOP) -->
+            <TabItem Header="SAP">
+                <ui:SapSettingsView DataContext="{Binding SapVM}" />
+            </TabItem>
         </TabControl>
 
     </Grid>

@@ -1,3 +1,7 @@
 CLAUDE.md
 .vs/
 dbsettings.json
+
+# Claves privadas de licencias: nunca al repositorio
+*.pem
+clave-privada*

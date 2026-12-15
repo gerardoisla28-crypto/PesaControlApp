@@ -33,11 +33,16 @@ public partial class DashboardWindow : Window
         var modules = new ModulesViewModel(dbService);
         await modules.LoadAsync();
 
-        return new DashboardWindow(currentUser, dbService, scaleManager, sysConfigs, modules);
+        // Módulo SAP (de pago): sin clave válida queda inactivo y no se ve en Pesaje ni en Catálogos.
+        var sap = new SapModuleViewModel(dbService);
+        try { await sap.LoadAsync(); }
+        catch (Exception ex) { AppLog.Error(SapModuleViewModel.AlertArea, "No se pudo leer la configuración de SAP", ex); }
+
+        return new DashboardWindow(currentUser, dbService, scaleManager, sysConfigs, modules, sap);
     }
 
     private DashboardWindow(User currentUser, DatabaseService dbService, ScaleManager scaleManager, List<SystemConfig> sysConfigs,
-        ModulesViewModel modules)
+        ModulesViewModel modules, SapModuleViewModel sap)
     {
         InitializeComponent();
 
@@ -65,8 +70,12 @@ public partial class DashboardWindow : Window
         controlsVm.Modules = modules;
         weighingVm.AccessAutomation = _accessAutomation;
         weighingVm.Modules = modules;
-        var settingsVm = new SettingsViewModel(dbService, _scaleManager, weighingVm, exportImport, currentUser);
-        var catalogsVm = new CatalogsViewModel(dbService);
+        weighingVm.Sap = sap;
+        var settingsVm = new SettingsViewModel(dbService, _scaleManager, weighingVm, exportImport, currentUser)
+        {
+            SapVM = new SapSettingsViewModel(sap)
+        };
+        var catalogsVm = new CatalogsViewModel(dbService) { Sap = sap };
 
         var dvrService = new DahuaDvrService();
 
@@ -104,7 +113,9 @@ public partial class DashboardWindow : Window
         Closed += (_, _) => _ = Task.Run(async () =>
         {
             try { await _scaleManager.DisconnectAllAsync(); } catch { }
+            try { await sap.DisposeAsync(); } catch { }
         });
+        sap.Start();
 
         _ = InitializeCameraAsync(dbService, weighingVm, controlsVm, dvrService);
         _ = _accessAutomation.InitializeAsync(controlsVm);

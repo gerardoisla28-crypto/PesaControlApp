@@ -257,6 +257,8 @@ public partial class WeighingExchangeService
             OverweightKg = i.OverweightKg,
             AxleGroupLimits = i.AxleGroupLimits,
             DispatchGuide = i.DispatchGuide,
+            MovementType = i.MovementType,
+            ErpDocumentRef = i.ErpDocumentRef,
             CompanyId = companyId,
             ProductId = productId
         };
@@ -330,6 +332,8 @@ public partial class WeighingExchangeService
                     local.AxleGroupLimits = i.AxleGroupLimits;
                 }
                 if (string.IsNullOrEmpty(local.DispatchGuide)) local.DispatchGuide = i.DispatchGuide;
+                if (local.MovementType == MovementType.None) local.MovementType = i.MovementType;
+                if (string.IsNullOrEmpty(local.ErpDocumentRef)) local.ErpDocumentRef = i.ErpDocumentRef;
                 changed = true;
             }
             else

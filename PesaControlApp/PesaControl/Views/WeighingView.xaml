@@ -323,6 +323,32 @@
                         <TextBlock Text="* Obligatorio para marcar la entrada. El operador es el usuario con sesión iniciada." FontSize="11"
                                    Foreground="{StaticResource TextMutedBrush}" Margin="1,8,0,0" />
 
+                        <!-- Integración SAP (módulo de pago): solo con el módulo activado y el envío encendido -->
+                        <Border Margin="0,10,0,0" Padding="10,8" CornerRadius="6"
+                                Background="{StaticResource SurfaceDarkBrush}"
+                                Visibility="{Binding Sap.IsActive, Converter={StaticResource BoolToVisibilityConverter}, FallbackValue=Collapsed}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                    <TextBlock Text="Movimiento SAP" Style="{StaticResource FieldLabel}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                        <RadioButton GroupName="SapMovement" Content="Recepción" IsChecked="{Binding IsReceipt}" Margin="0,0,14,0"
+                                                     ToolTip="Entra material: se crea una entrada de mercancías en SAP" />
+                                        <RadioButton GroupName="SapMovement" Content="Despacho" IsChecked="{Binding IsDispatch}"
+                                                     ToolTip="Sale material: se crea una entrega en SAP" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding ErpDocumentLabel}" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding ErpDocumentRef, UpdateSourceTrigger=PropertyChanged}" MaxLength="30"
+                                             ToolTip="Opcional. Con el número, SAP registra el peso contra esa orden o pedido; sin él, usa los códigos SAP de la empresa y el producto." />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
                         <!-- Control por eje (D.S. MOP 158): solo si está activado en Configuración › Ejes y MOP -->
                         <Border Margin="0,10,0,0" Padding="10,8" CornerRadius="6"
                                 Background="{StaticResource SurfaceDarkBrush}"
