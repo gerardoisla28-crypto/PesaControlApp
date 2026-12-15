@@ -13,6 +13,20 @@ namespace PesaControl
         {
             base.OnStartup(e);
 
+            // Todo error registrado (AppLog) aparece en la franja de avisos de la ventana principal.
+            _ = PesaControl.UI.Services.AlertCenter.Instance;
+            DispatcherUnhandledException += (_, args) =>
+            {
+                // Un fallo inesperado en pantalla no debe cerrar el programa en medio de un pesaje: se registra y se avisa.
+                PesaControl.Core.Services.AppLog.Error("Programa", "Error inesperado", args.Exception);
+                args.Handled = true;
+            };
+            System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, args) =>
+            {
+                PesaControl.Core.Services.AppLog.Error("Programa", "Error inesperado en segundo plano", args.Exception.GetBaseException());
+                args.SetObserved();
+            };
+
             // Números con punto de miles y coma decimal (36.000), también en los bindings XAML.
             var culture = new System.Globalization.CultureInfo("es-CL");
             System.Globalization.CultureInfo.DefaultThreadCurrentCulture = culture;

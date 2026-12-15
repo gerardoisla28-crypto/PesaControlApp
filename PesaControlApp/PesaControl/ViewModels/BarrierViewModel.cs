@@ -291,8 +291,11 @@ public partial class BarrierViewModel : ObservableObject, IUnsavedChanges
         }
     }
 
-    private void OnServiceError(object? sender, string err) =>
+    private void OnServiceError(object? sender, string err)
+    {
+        AppLog.DeviceError("Barrera", "Barrera", err);
         App.Current?.Dispatcher.BeginInvoke(() => StatusMessage = $"Error: {err}");
+    }
 
     private void OnConnectionStatusChanged(object? sender, bool connected)
     {
@@ -300,6 +303,7 @@ public partial class BarrierViewModel : ObservableObject, IUnsavedChanges
         {
             IsConnected = connected;
             if (!connected) IsOpen = false;
+            else AlertCenter.Instance.Resolve("Barrera", "Barrera");
         });
     }
 

@@ -302,11 +302,17 @@ public partial class CameraViewModel : ObservableObject
         _cameraService.FrameCaptured += OnFrameCaptured;
         _cameraService.ConnectionStatusChanged += OnConnectionStatusChanged;
         _cameraService.ErrorOccurred += (_, err) =>
+        {
+            AppLog.DeviceError("Cámaras", "Cámara", err);
             App.Current.Dispatcher.Invoke(() => StatusMessage = $"Error: {err}");
+        };
 
         _dvrService.ConnectionStatusChanged += OnDvrConnectionChanged;
         _dvrService.ErrorOccurred += (_, err) =>
+        {
+            AppLog.DeviceError("DVR", "DVR", err);
             App.Current.Dispatcher.Invoke(() => StatusMessage = $"DVR error: {err}");
+        };
 
         Cameras.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasCameras));
 
