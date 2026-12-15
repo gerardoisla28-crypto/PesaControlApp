@@ -104,11 +104,24 @@ public class EscPosPrinter : ITicketPrinter
         sb.Append("\x1B\x45\x00");
         sb.AppendLine(new string('=', 32));
 
+        if (record.WeighingType == PesaControl.Core.Models.WeighingType.Test)
+        {
+            sb.Append("\x1B\x45\x01");
+            sb.AppendLine("*** PRUEBA - SIN VALOR ***");
+            sb.Append("\x1B\x45\x00");
+        }
+
         sb.Append("\x1B\x61\x00");
         sb.AppendLine($"Ticket:    {record.TicketNumber}");
-        sb.AppendLine($"Entrada:   {record.WeighInTime:dd/MM/yyyy HH:mm}");
-        if (record.WeighOutTime is { } salida)
-            sb.AppendLine($"Salida:    {salida:dd/MM/yyyy HH:mm}");
+        sb.AppendLine($"Tipo:      {record.WeighingTypeText}");
+        if (record.IsSinglePass)
+            sb.AppendLine($"Fecha:     {record.WeighInTime:dd/MM/yyyy HH:mm}");
+        else
+        {
+            sb.AppendLine($"1a pesada: {record.WeighInTime:dd/MM/yyyy HH:mm}");
+            if (record.WeighOutTime is { } salida)
+                sb.AppendLine($"2a pesada: {salida:dd/MM/yyyy HH:mm}");
+        }
         sb.AppendLine($"Patente:   {record.LicensePlate}");
         sb.AppendLine($"País:      {record.PlateCountry}");
         sb.AppendLine($"Operador:  {record.OperatorName}");
@@ -122,10 +135,15 @@ public class EscPosPrinter : ITicketPrinter
         sb.Append("\x1B\x61\x01");
         sb.AppendLine("PESOS");
         sb.Append("\x1B\x61\x00");
-        sb.AppendLine($"Peso entrada: {record.GrossWeightText,10} kg");
-        sb.AppendLine($"Peso salida:  {record.TareWeightText,10} kg");
+        if (!record.IsSinglePass)
+        {
+            sb.AppendLine($"Bruto:        {record.GrossWeightText,10} kg");
+            sb.AppendLine($"Tara:         {record.TareWeightText,10} kg");
+        }
         sb.Append("\x1B\x45\x01");
-        sb.AppendLine($"Total:        {record.NetWeightText,10} kg");
+        sb.AppendLine(record.IsSinglePass
+            ? $"Peso:         {record.NetWeightText,10} kg"
+            : $"Neto:         {record.NetWeightText,10} kg");
         sb.Append("\x1B\x45\x00");
         foreach (var line in PesaControl.Core.Models.MopCalculator.TicketLines(record))
             sb.AppendLine(line);

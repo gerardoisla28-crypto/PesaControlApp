@@ -39,18 +39,18 @@ public partial class RegistroDetailPopup : Window
     {
         Record = record;
         _ticketPrinter = ticketPrinter ?? new TicketPrintService(null);
-        TicketInfo = $"Ticket: {record.TicketNumber}";
+        TicketInfo = $"Ticket: {record.TicketNumber} · {record.WeighingTypeText}";
         TicketNumber = record.TicketNumber;
         LicensePlate = record.LicensePlate;
         ProductName = record.Product?.Name ?? "-";
         CompanyName = record.Company?.Name ?? "-";
         OperatorName = string.IsNullOrWhiteSpace(record.OperatorName) ? "-" : record.OperatorName;
         DriverName = string.IsNullOrWhiteSpace(record.DriverName) ? "-" : record.DriverName;
-        GrossWeight = record.GrossWeightText;
-        TareWeight = record.TareWeightText;
+        GrossWeight = record.GrossKg is null ? "—" : $"{record.GrossWeightText} kg";
+        TareWeight = record.TareKg is null ? "—" : $"{record.TareWeightText} kg";
         NetWeight = record.NetWeightText;
         EntryDate = record.WeighInTime.ToString("dd/MM/yyyy HH:mm");
-        ExitDate = record.WeighOutTime?.ToString("dd/MM/yyyy HH:mm") ?? "Pendiente";
+        ExitDate = record.IsSinglePass ? "Pesada única" : record.WeighOutTime?.ToString("dd/MM/yyyy HH:mm") ?? "Pendiente";
         Notes = string.IsNullOrWhiteSpace(record.Notes) ? "Sin notas" : record.Notes;
         MopDetail = record.LegalMaxKg is { } legal
             ? $"{$"{record.MopCode} {record.AxleGroups}".Trim()} · máximo legal {MopCalculator.FormatKg(legal)} · "

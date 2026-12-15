@@ -82,16 +82,16 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Margin="8,0,0,0">
-                    <TextBlock Text="Peso de Entrada" Style="{StaticResource DetailLabel}" />
+                    <TextBlock Text="Peso bruto" Style="{StaticResource DetailLabel}" />
                     <Border Style="{StaticResource DetailField}" Background="{StaticResource SurfaceCardBrush}">
-                        <TextBlock Text="{Binding GrossWeight, StringFormat='{}{0} kg'}"
+                        <TextBlock Text="{Binding GrossWeight}"
                                    Style="{StaticResource DetailValue}" FontSize="22" FontWeight="Bold"
                                    Foreground="{StaticResource AccentBlueBrush}" />
                     </Border>
 
-                    <TextBlock Text="Peso de Salida" Style="{StaticResource DetailLabel}" />
+                    <TextBlock Text="Tara" Style="{StaticResource DetailLabel}" />
                     <Border Style="{StaticResource DetailField}" Background="{StaticResource SurfaceCardBrush}">
-                        <TextBlock Text="{Binding TareWeight, StringFormat='{}{0} kg'}"
+                        <TextBlock Text="{Binding TareWeight}"
                                    Style="{StaticResource DetailValue}" FontSize="22" FontWeight="Bold"
                                    Foreground="{StaticResource AccentOrangeBrush}" />
                     </Border>
@@ -103,12 +103,12 @@
                                    Foreground="{StaticResource AccentGreenBrush}" />
                     </Border>
 
-                    <TextBlock Text="Fecha de Entrada" Style="{StaticResource DetailLabel}" />
+                    <TextBlock Text="Fecha 1ª pesada" Style="{StaticResource DetailLabel}" />
                     <Border Style="{StaticResource DetailField}">
                         <TextBlock Text="{Binding EntryDate}" Style="{StaticResource DetailValue}" />
                     </Border>
 
-                    <TextBlock Text="Fecha de Salida" Style="{StaticResource DetailLabel}" />
+                    <TextBlock Text="Fecha 2ª pesada" Style="{StaticResource DetailLabel}" />
                     <Border Style="{StaticResource DetailField}">
                         <TextBlock Text="{Binding ExitDate}" Style="{StaticResource DetailValue}" />
                     </Border>

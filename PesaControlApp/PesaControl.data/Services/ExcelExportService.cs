@@ -20,12 +20,13 @@ public class ExcelExportService
             ws.Cell(1, 6).Value = "Empresa";
             ws.Cell(1, 7).Value = "Operador";
             ws.Cell(1, 8).Value = "Conductor";
-            ws.Cell(1, 9).Value = "Peso Entrada (kg)";
-            ws.Cell(1, 10).Value = "Peso Salida (kg)";
+            ws.Cell(1, 9).Value = "Peso Bruto (kg)";
+            ws.Cell(1, 10).Value = "Peso Tara (kg)";
             ws.Cell(1, 11).Value = "Peso Neto (kg)";
             ws.Cell(1, 12).Value = "Estado";
+            ws.Cell(1, 13).Value = "Tipo de pesaje";
 
-            var headerRange = ws.Range(1, 1, 1, 12);
+            var headerRange = ws.Range(1, 1, 1, 13);
             headerRange.Style.Font.Bold = true;
             headerRange.Style.Fill.BackgroundColor = XLColor.FromArgb(0x1E3A5F);
             headerRange.Style.Font.FontColor = XLColor.White;
@@ -43,8 +44,8 @@ public class ExcelExportService
                 ws.Cell(row, 6).Value = r.Company?.Name ?? "";
                 ws.Cell(row, 7).Value = r.OperatorName;
                 ws.Cell(row, 8).Value = r.DriverName;
-                ws.Cell(row, 9).Value = (double)r.GrossWeight;
-                ws.Cell(row, 10).Value = (double)r.TareWeight;
+                if (r.GrossKg is { } gross) ws.Cell(row, 9).Value = (double)gross;
+                if (r.TareKg is { } tare) ws.Cell(row, 10).Value = (double)tare;
                 ws.Cell(row, 11).Value = (double)r.NetWeight;
                 ws.Cell(row, 12).Value = r.Status switch
                 {
@@ -54,8 +55,9 @@ public class ExcelExportService
                     WeighingStatus.Cancelled => "Cancelado",
                     _ => r.Status.ToString()
                 };
+                ws.Cell(row, 13).Value = r.WeighingTypeText;
 
-                var dataRange = ws.Range(row, 1, row, 12);
+                var dataRange = ws.Range(row, 1, row, 13);
                 dataRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
                 dataRange.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
 

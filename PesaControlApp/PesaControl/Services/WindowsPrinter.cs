@@ -81,7 +81,10 @@ public class WindowsPrinter : ITicketPrinter
         var sb = new StringBuilder();
         sb.AppendLine(template?.Header ?? AppBrand.NameUpper);
         sb.AppendLine(new string('=', 40));
+        if (record.WeighingType == WeighingType.Test)
+            sb.AppendLine("*** PRUEBA DE BÁSCULA - SIN VALOR ***");
         sb.AppendLine($"Ticket:    {record.TicketNumber}");
+        sb.AppendLine($"Tipo:      {record.WeighingTypeText}");
         sb.AppendLine($"Fecha:     {record.WeighInTime:dd/MM/yyyy HH:mm}");
         sb.AppendLine($"Patente:   {record.LicensePlate}");
         sb.AppendLine($"País:      {record.PlateCountry}");
@@ -92,9 +95,14 @@ public class WindowsPrinter : ITicketPrinter
         foreach (var line in PesaControl.Core.Models.MopCalculator.CertificateHeaderLines(record, template?.ScaleNumber, template?.ScaleLocation))
             sb.AppendLine(line);
         sb.AppendLine(new string('-', 40));
-            sb.AppendLine($"Peso entrada: {record.GrossWeightText,10} kg");
-            sb.AppendLine($"Peso salida:  {record.TareWeightText,10} kg");
-            sb.AppendLine($"Total:        {record.NetWeightText,10} kg");
+        if (record.IsSinglePass)
+            sb.AppendLine($"Peso:         {record.NetWeightText,10} kg");
+        else
+        {
+            sb.AppendLine($"Bruto:        {record.GrossWeightText,10} kg");
+            sb.AppendLine($"Tara:         {record.TareWeightText,10} kg");
+            sb.AppendLine($"Neto:         {record.NetWeightText,10} kg");
+        }
         foreach (var line in PesaControl.Core.Models.MopCalculator.TicketLines(record))
             sb.AppendLine(line);
         sb.AppendLine(new string('=', 40));

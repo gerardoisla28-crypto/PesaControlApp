@@ -218,10 +218,14 @@ public static class DemoDataSeeder
             var (min, max) = NetRange(product.Name);
             var net = Math.Round(random.Next(min, max) / 10m) * 10m;
             var tare = truck.Tare + random.Next(-40, 41);
+            // Uno de cada cuatro es despacho: entra vacío (1ª pesada = tara) y sale cargado.
+            var dispatch = random.Next(4) == 0;
             var record = new WeighingRecord
             {
+                WeighingType = dispatch ? WeighingType.Dispatch : WeighingType.Reception,
+                MovementType = dispatch ? MovementType.Dispatch : MovementType.Receipt,
                 WeighInTime = entry,
-                GrossWeight = tare + net,
+                GrossWeight = dispatch ? tare : tare + net,
                 LicensePlate = truck.Plate,
                 PlateCountry = "CL",
                 OperatorName = entry.Hour < 13 ? operators[0] : operators[1],
@@ -235,8 +239,8 @@ public static class DemoDataSeeder
             if (completed)
             {
                 record.WeighOutTime = entry.AddMinutes(random.Next(9, 36));
-                record.TareWeight = tare;
-                record.NetWeight = Math.Abs(record.GrossWeight - tare);
+                record.TareWeight = dispatch ? tare + net : tare;
+                record.NetWeight = net;
                 record.ExitScaleName = "Báscula 1";
                 record.Status = WeighingStatus.Completed;
             }

@@ -676,6 +676,11 @@ namespace PesaControl.Data.Migrations.Postgres
                     b.Property<bool>("IsExitWeightManual")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsSinglePass")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<decimal?>("LegalMaxKg")
                         .HasColumnType("decimal(18,3)");
 
@@ -765,6 +770,13 @@ namespace PesaControl.Data.Migrations.Postgres
 
                     b.Property<DateTime?>("WeighOutTime")
                         .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("WeighingType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasDefaultValue("Reception");
 
                     b.Property<int>("WeightDecimals")
                         .HasColumnType("integer");

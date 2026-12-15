@@ -19,6 +19,52 @@ public enum MovementType
     Dispatch
 }
 
+/// <summary>
+/// Tipo de pesaje. Decide cuántas pesadas lleva, en cuál va cargado el camión y si se envía al ERP.
+/// Los pesos se guardan por pasada: <see cref="WeighingRecord.GrossWeight"/> es la 1ª pesada y
+/// <see cref="WeighingRecord.TareWeight"/> la 2ª; el bruto y la tara reales los dan <see cref="WeighingRecord.GrossKg"/>
+/// y <see cref="WeighingRecord.TareKg"/> según el tipo.
+/// </summary>
+public enum WeighingType
+{
+    /// <summary>Recepción: entra cargado y sale vacío (1ª = bruto, 2ª = tara). Se envía al ERP como entrada.</summary>
+    Reception = 0,
+    /// <summary>Despacho: entra vacío y sale cargado (1ª = tara, 2ª = bruto). Se envía al ERP como salida.</summary>
+    Dispatch = 1,
+    /// <summary>Servicio a terceros: no mueve inventario. Una pesada, o dos si se pide tara.</summary>
+    Service = 2,
+    /// <summary>Prueba de la báscula: una pesada, no va al ERP ni a los reportes, el ticket dice PRUEBA.</summary>
+    Test = 3
+}
+
+public static class WeighingTypes
+{
+    public static readonly WeighingType[] All = [WeighingType.Reception, WeighingType.Dispatch, WeighingType.Service, WeighingType.Test];
+
+    public static string Label(WeighingType type) => type switch
+    {
+        WeighingType.Dispatch => "Despacho",
+        WeighingType.Service => "Servicio",
+        WeighingType.Test => "Prueba",
+        _ => "Recepción"
+    };
+
+    /// <summary>Movimiento de inventario que representa en el ERP (None si no se envía).</summary>
+    public static MovementType Movement(WeighingType type) => type switch
+    {
+        WeighingType.Reception => MovementType.Receipt,
+        WeighingType.Dispatch => MovementType.Dispatch,
+        _ => MovementType.None
+    };
+
+    /// <summary>Tipo de un pesaje guardado antes de existir el tipo: según su movimiento SAP, o recepción.</summary>
+    public static WeighingType FromMovement(MovementType movement)
+        => movement == MovementType.Dispatch ? WeighingType.Dispatch : WeighingType.Reception;
+
+    /// <summary>¿El camión va cargado en la 2ª pesada? Solo en despacho (entra vacío, sale cargado).</summary>
+    public static bool LoadedOnSecondPass(WeighingType type) => type == WeighingType.Dispatch;
+}
+
 public enum SyncStatus
 {
     // Creado o modificado en este puesto y aún no confirmado por el servidor central.
@@ -31,9 +77,15 @@ public class WeighingRecord : System.ComponentModel.INotifyPropertyChanged
     public int Id { get; set; }
     public string TicketNumber { get; set; } = "";
     public string StationCode { get; set; } = "";
+    /// <summary>Recepción, despacho, servicio o prueba.</summary>
+    public WeighingType WeighingType { get; set; } = WeighingType.Reception;
+    /// <summary>Pesaje de una sola pesada (prueba, o servicio sin tara): se cierra al registrarla.</summary>
+    public bool IsSinglePass { get; set; }
     public DateTime WeighInTime { get; set; }
     public DateTime? WeighOutTime { get; set; }
+    /// <summary>Peso de la 1ª pesada (no siempre es el bruto: en despacho es la tara). Ver <see cref="GrossKg"/>.</summary>
     public decimal GrossWeight { get; set; }
+    /// <summary>Peso de la 2ª pesada (no siempre es la tara: en despacho es el bruto). Ver <see cref="TareKg"/>.</summary>
     public decimal TareWeight { get; set; }
     public decimal NetWeight { get; set; }
     // Decimales del visor con el que se tomaron los pesos (0 si el visor no muestra decimales).
@@ -102,11 +154,33 @@ public class WeighingRecord : System.ComponentModel.INotifyPropertyChanged
 
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     [System.Text.Json.Serialization.JsonIgnore]
-    public string GrossWeightText => WeightFormat.Format(GrossWeight, WeightDecimals);
+    public bool HasSecondPass => !IsSinglePass && (WeighOutTime is not null || Status == WeighingStatus.Completed);
+
+    /// <summary>Bruto real (camión cargado), o null si esa pasada aún no se pesó.</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    [System.Text.Json.Serialization.JsonIgnore]
+    public decimal? GrossKg => IsSinglePass ? GrossWeight
+        : HasSecondPass ? Math.Max(GrossWeight, TareWeight)
+        : WeighingTypes.LoadedOnSecondPass(WeighingType) ? null : GrossWeight;
+
+    /// <summary>Tara real (camión vacío), o null si no hay (pesada única o pasada pendiente).</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    [System.Text.Json.Serialization.JsonIgnore]
+    public decimal? TareKg => IsSinglePass ? null
+        : HasSecondPass ? Math.Min(GrossWeight, TareWeight)
+        : WeighingTypes.LoadedOnSecondPass(WeighingType) ? GrossWeight : null;
 
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     [System.Text.Json.Serialization.JsonIgnore]
-    public string TareWeightText => WeightFormat.Format(TareWeight, WeightDecimals);
+    public string WeighingTypeText => WeighingTypes.Label(WeighingType) + (IsSinglePass && WeighingType == WeighingType.Service ? " (pesada única)" : "");
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string GrossWeightText => GrossKg is { } kg ? WeightFormat.Format(kg, WeightDecimals) : "—";
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string TareWeightText => TareKg is { } kg ? WeightFormat.Format(kg, WeightDecimals) : "—";
 
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     [System.Text.Json.Serialization.JsonIgnore]

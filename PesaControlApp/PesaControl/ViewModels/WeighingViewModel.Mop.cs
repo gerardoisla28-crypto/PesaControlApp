@@ -76,12 +76,15 @@ public partial class WeighingViewModel
         UpdateMopCheck();
     }
 
-    /// <summary>Compara el peso que marca la báscula de entrada (o el bruto ya registrado) con el máximo legal.</summary>
+    /// <summary>
+    /// Compara con el máximo legal el peso de la pasada en curso (o el mayor ya registrado). El camión va cargado
+    /// en la 1ª pesada de una recepción y en la 2ª de un despacho: se toma siempre el mayor de los dos.
+    /// </summary>
     private void UpdateMopCheck()
     {
         if (_mopLimit is null) return;
 
-        var scale = _scaleManager.GetByName(EntryScaleName);
+        var scale = _scaleManager.GetByName(CurrentPassScaleName);
         var gross = Math.Max(scale?.CurrentWeight ?? 0m, _currentRecord?.GrossWeight ?? 0m);
         var excess = _mopLimit.ExcessKg(gross);
         IsMopOverweight = excess > 0;

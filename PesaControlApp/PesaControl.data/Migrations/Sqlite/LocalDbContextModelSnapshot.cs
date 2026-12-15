@@ -643,6 +643,11 @@ namespace PesaControl.Data.Migrations.Sqlite
                     b.Property<bool>("IsExitWeightManual")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsSinglePass")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<decimal?>("LegalMaxKg")
                         .HasColumnType("decimal(18,3)");
 
@@ -732,6 +737,13 @@ namespace PesaControl.Data.Migrations.Sqlite
 
                     b.Property<DateTime?>("WeighOutTime")
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("WeighingType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(12)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Reception");
 
                     b.Property<int>("WeightDecimals")
                         .HasColumnType("INTEGER");

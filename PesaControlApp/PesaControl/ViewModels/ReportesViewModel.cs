@@ -142,7 +142,8 @@ public partial class ReportesViewModel : ObservableObject
 
     private void RefreshCharts()
     {
-        var filtered = _allRecords.AsEnumerable();
+        // Las pruebas de báscula no son movimientos reales: no se suman en los reportes.
+        var filtered = _allRecords.Where(r => r.WeighingType != WeighingType.Test);
 
         if (FilterProduct != null && FilterProduct.Id != 0)
             filtered = filtered.Where(r => r.ProductId == FilterProduct.Id);
@@ -436,7 +437,8 @@ public partial class ReportesViewModel : ObservableObject
 
     private List<WeighingRecord> GetFilteredRecords()
     {
-        var filtered = _allRecords.AsEnumerable();
+        // Las pruebas de báscula no son movimientos reales: no se suman en los reportes.
+        var filtered = _allRecords.Where(r => r.WeighingType != WeighingType.Test);
 
         if (FilterProduct != null && FilterProduct.Id != 0)
             filtered = filtered.Where(r => r.ProductId == FilterProduct.Id);

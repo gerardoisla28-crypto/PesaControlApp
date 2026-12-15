@@ -68,6 +68,39 @@
             <Setter Property="Padding" Value="10,8" />
         </Style>
 
+        <!-- Botón grande de tipo de pesaje (recepción, despacho, servicio, prueba): blanco, y relleno índigo el elegido -->
+        <Style x:Key="TypeTile" TargetType="RadioButton">
+            <Setter Property="GroupName" Value="WeighingType" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Tile" Background="{StaticResource SurfaceCardBrush}"
+                                BorderBrush="{StaticResource SurfaceLightBrush}" BorderThickness="2"
+                                CornerRadius="8" Padding="8,9" MinHeight="58">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Tile" Property="Background" Value="{StaticResource AccentBlueBrush}" />
+                                <Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Tile" Property="Opacity" Value="0.55" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Fila de la lista de pesajes del día -->
         <Style x:Key="DayItem" TargetType="ListBoxItem">
             <Setter Property="Padding" Value="0" />
@@ -237,6 +270,53 @@
                 <!-- 2. DATOS DEL VEHÍCULO: la empresa primero, porque filtra operadores y conductores -->
                 <Border Grid.Row="1" Style="{StaticResource CardPanel}" Padding="14,12" Margin="0,0,0,8">
                     <StackPanel>
+                        <TextBlock Text="TIPO DE PESAJE" Style="{StaticResource CardCaption}" />
+                        <!-- Con la 1ª pesada hecha el tipo queda fijo: lo da el pesaje abierto -->
+                        <UniformGrid Columns="4" Margin="0,0,-8,6"
+                                     IsEnabled="{Binding CanChooseType}">
+                            <RadioButton Style="{StaticResource TypeTile}" IsChecked="{Binding IsReceptionType}"
+                                         ToolTip="Entra material (compra): el camión entra cargado y sale vacío">
+                                <StackPanel>
+                                    <TextBlock Text="RECEPCIÓN" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" />
+                                    <TextBlock Text="entra cargado · 2 pesadas" FontSize="11" HorizontalAlignment="Center" Opacity="0.85" />
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource TypeTile}" IsChecked="{Binding IsDispatchType}"
+                                         ToolTip="Sale material (venta): el camión entra vacío y sale cargado">
+                                <StackPanel>
+                                    <TextBlock Text="DESPACHO" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" />
+                                    <TextBlock Text="sale cargado · 2 pesadas" FontSize="11" HorizontalAlignment="Center" Opacity="0.85" />
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource TypeTile}" IsChecked="{Binding IsServiceType}"
+                                         ToolTip="Pesaje a terceros: no mueve inventario ni va al ERP">
+                                <StackPanel>
+                                    <TextBlock Text="SERVICIO" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" />
+                                    <TextBlock Text="terceros · no va al ERP" FontSize="11" HorizontalAlignment="Center" Opacity="0.85" />
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource TypeTile}" IsChecked="{Binding IsTestType}"
+                                         ToolTip="Prueba de la báscula: no va al ERP ni a los reportes">
+                                <StackPanel>
+                                    <TextBlock Text="PRUEBA" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" />
+                                    <TextBlock Text="verificar báscula · 1 pesada" FontSize="11" HorizontalAlignment="Center" Opacity="0.85" />
+                                </StackPanel>
+                            </RadioButton>
+                        </UniformGrid>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding WeighingTypeHint}" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                            <CheckBox Grid.Column="1" Content="Con tara (2 pesadas)" IsChecked="{Binding ServiceWithTare}"
+                                      Margin="12,0,0,0" VerticalAlignment="Center"
+                                      IsEnabled="{Binding CanChooseType}"
+                                      ToolTip="Marque si el cliente quiere el neto: se pesa cargado y después vacío"
+                                      Visibility="{Binding IsServiceType, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </Grid>
+
                         <TextBlock Text="DATOS DEL PESAJE" Style="{StaticResource CardCaption}" />
                         <Grid>
                             <Grid.RowDefinitions>
@@ -320,28 +400,29 @@
                                           MaxDropDownHeight="200" />
                             </StackPanel>
                         </Grid>
-                        <TextBlock Text="* Obligatorio para marcar la entrada. El operador es el usuario con sesión iniciada." FontSize="11"
+                        <TextBlock Text="* Obligatorio para registrar la pesada. Si la patente tiene un pesaje abierto, la pesada que registre será la 2ª. El operador es el usuario con sesión iniciada." FontSize="11"
                                    Foreground="{StaticResource TextMutedBrush}" Margin="1,8,0,0" />
 
                         <!-- Integración SAP (módulo de pago): solo con el módulo activado y el envío encendido -->
+                        <!-- Recepción o despacho lo da el tipo de pesaje; servicio y prueba no van a SAP -->
                         <Border Margin="0,10,0,0" Padding="10,8" CornerRadius="6"
-                                Background="{StaticResource SurfaceDarkBrush}"
-                                Visibility="{Binding Sap.IsActive, Converter={StaticResource BoolToVisibilityConverter}, FallbackValue=Collapsed}">
+                                Background="{StaticResource SurfaceDarkBrush}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding Sap.IsActive, FallbackValue=False}" Value="True" />
+                                                <Condition Binding="{Binding IsSapMovementType}" Value="True" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
                             <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                                    <TextBlock Text="Movimiento SAP" Style="{StaticResource FieldLabel}" />
-                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                        <RadioButton GroupName="SapMovement" Content="Recepción" IsChecked="{Binding IsReceipt}" Margin="0,0,14,0"
-                                                     ToolTip="Entra material: se crea una entrada de mercancías en SAP" />
-                                        <RadioButton GroupName="SapMovement" Content="Despacho" IsChecked="{Binding IsDispatch}"
-                                                     ToolTip="Sale material: se crea una entrega en SAP" />
-                                    </StackPanel>
-                                </StackPanel>
-                                <StackPanel Grid.Column="1">
+                                <StackPanel>
                                     <TextBlock Text="{Binding ErpDocumentLabel}" Style="{StaticResource FieldLabel}" />
                                     <TextBox Text="{Binding ErpDocumentRef, UpdateSourceTrigger=PropertyChanged}" MaxLength="30"
                                              ToolTip="Opcional. Con el número, SAP registra el peso contra esa orden o pedido; sin él, usa los códigos SAP de la empresa y el producto." />
@@ -431,7 +512,7 @@
                                 </Grid.ColumnDefinitions>
 
                                 <StackPanel Margin="0,0,6,0">
-                                    <TextBlock Text="Peso entrada" Style="{StaticResource FieldLabel}" />
+                                    <TextBlock Text="{Binding FirstWeightLabel}" Style="{StaticResource FieldLabel}" />
                                     <Border Background="{StaticResource SurfaceDarkBrush}" CornerRadius="6" Padding="12,8">
                                         <TextBlock Text="{Binding EntryWeightText}"
                                                    FontSize="26" FontWeight="Bold" FontFamily="Consolas"
@@ -439,8 +520,9 @@
                                     </Border>
                                 </StackPanel>
 
-                                <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                                    <TextBlock Text="Peso salida" Style="{StaticResource FieldLabel}" />
+                                <StackPanel Grid.Column="1" Margin="6,0,0,0"
+                                            Visibility="{Binding IsSinglePassSelected, Converter={StaticResource InverseBoolToVis}}">
+                                    <TextBlock Text="{Binding SecondWeightLabel}" Style="{StaticResource FieldLabel}" />
                                     <Border Background="{StaticResource SurfaceDarkBrush}" CornerRadius="6" Padding="12,8">
                                         <TextBlock Text="{Binding ExitWeightText}"
                                                    FontSize="26" FontWeight="Bold" FontFamily="Consolas"
@@ -456,28 +538,22 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
 
-                                <Button Content="▶  Marcar entrada"
-                                        Command="{Binding StartWeighInCommand}"
-                                        Margin="0,0,6,0">
+                                <!-- Un solo botón: la app sabe si es la 1ª o la 2ª pesada (por el pesaje abierto de la patente) -->
+                                <Button Grid.ColumnSpan="2" Content="{Binding RegisterButtonText}"
+                                        Command="{Binding RegisterWeighingCommand}">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource BigAction}">
                                             <Setter Property="Background" Value="{StaticResource AccentGreenBrush}" />
-                                            <Setter Property="ToolTip" Value="Registra el peso actual de la báscula de entrada" />
+                                            <Setter Property="ToolTip" Value="Registra el peso estable de la báscula. Si la patente tiene un pesaje abierto, cierra ese pesaje con la 2ª pesada." />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsWeighingIn}" Value="True">
-                                                    <Setter Property="IsEnabled" Value="False" />
-                                                    <Setter Property="ToolTip" Value="Ya hay una entrada en curso: marque la salida, cancele o pulse Nuevo pesaje" />
+                                                    <Setter Property="Background" Value="{StaticResource AccentBlueBrush}" />
+                                                    <Setter Property="ToolTip" Value="Cierra el pesaje abierto con el peso de la báscula de salida" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </Button.Style>
                                 </Button>
-
-                                <Button Grid.Column="1" Content="■  Marcar salida"
-                                        Command="{Binding CompleteWeighOutCommand}"
-                                        ToolTip="Cierra el pesaje con el peso actual de la báscula de salida"
-                                        Style="{StaticResource BigAction}"
-                                        Margin="6,0,0,0" />
                             </Grid>
 
                             <Grid>
@@ -498,11 +574,11 @@
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource DangerButton}">
                                             <Setter Property="Padding" Value="10,8" />
-                                            <Setter Property="ToolTip" Value="Anula la entrada en curso" />
+                                            <Setter Property="ToolTip" Value="Anula el pesaje abierto (con la 1ª pesada hecha)" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsWeighingIn}" Value="False">
                                                     <Setter Property="IsEnabled" Value="False" />
-                                                    <Setter Property="ToolTip" Value="No hay una entrada en curso que cancelar" />
+                                                    <Setter Property="ToolTip" Value="No hay un pesaje abierto que cancelar" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -600,8 +676,9 @@
 
                                                     <TextBlock Grid.Row="1" Grid.ColumnSpan="4" FontSize="12"
                                                                Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0">
-                                                        <Run Text="Entrada" /> <Run Text="{Binding GrossWeightText, Mode=OneWay}" FontFamily="Consolas" /><Run Text=" kg" />
-                                                        <Run Text="   ·   Salida" /> <Run Text="{Binding TareWeightText, Mode=OneWay}" FontFamily="Consolas" /><Run Text=" kg" />
+                                                        <Run Text="{Binding WeighingTypeText, Mode=OneWay}" FontWeight="SemiBold" />
+                                                        <Run Text="   ·   Bruto" /> <Run Text="{Binding GrossWeightText, Mode=OneWay}" FontFamily="Consolas" /><Run Text=" kg" />
+                                                        <Run Text="   ·   Tara" /> <Run Text="{Binding TareWeightText, Mode=OneWay}" FontFamily="Consolas" /><Run Text=" kg" />
                                                     </TextBlock>
                                                 </Grid>
                                             </DataTemplate>

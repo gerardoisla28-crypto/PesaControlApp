@@ -150,7 +150,7 @@ public sealed class SapB1Connector : IErpConnector
         var parts = new List<string> { $"{AppBrand.Name} ticket {r.TicketNumber}" };
         if (!string.IsNullOrWhiteSpace(r.LicensePlate)) parts.Add($"patente {r.LicensePlate}");
         if (!string.IsNullOrWhiteSpace(r.DispatchGuide)) parts.Add($"guía {r.DispatchGuide}");
-        parts.Add(string.Create(CultureInfo.InvariantCulture, $"bruto {r.GrossWeight:0.###} kg, tara {r.TareWeight:0.###} kg, neto {r.NetWeight:0.###} kg"));
+        parts.Add(string.Create(CultureInfo.InvariantCulture, $"bruto {r.GrossKg ?? 0m:0.###} kg, tara {r.TareKg ?? 0m:0.###} kg, neto {r.NetWeight:0.###} kg"));
         var text = string.Join(", ", parts);
         return text.Length > 254 ? text[..254] : text;
     }

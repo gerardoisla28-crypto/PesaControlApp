@@ -235,6 +235,8 @@ public partial class WeighingExchangeService
             TicketNumber = i.TicketNumber,
             StationCode = i.StationCode,
             Status = i.Status,
+            WeighingType = i.WeighingType ?? WeighingTypes.FromMovement(i.MovementType),
+            IsSinglePass = i.IsSinglePass,
             WeighInTime = i.WeighInTime,
             GrossWeight = i.GrossWeight,
             WeightDecimals = i.WeightDecimals,

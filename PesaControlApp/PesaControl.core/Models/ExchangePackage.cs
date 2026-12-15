@@ -46,6 +46,9 @@ public class ExchangeWeighing
     public string TicketNumber { get; set; } = "";
     public string StationCode { get; set; } = "";
     public WeighingStatus Status { get; set; }
+    // Null en paquetes de versiones sin tipo de pesaje: se deduce del movimiento SAP.
+    public WeighingType? WeighingType { get; set; }
+    public bool IsSinglePass { get; set; }
 
     // Entrada
     public DateTime WeighInTime { get; set; }

@@ -345,6 +345,13 @@
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
+                            <GridViewColumn Header="Tipo" Width="105">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding WeighingTypeText}" Style="{StaticResource CellText}" FontWeight="SemiBold" />
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
                             <GridViewColumn Header="Estado" Width="125">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
@@ -355,7 +362,7 @@
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <GridViewColumn Header="Entrada" Width="120">
+                            <GridViewColumn Header="1ª pesada" Width="120">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding WeighInTime, StringFormat='{}{0:dd/MM/yyyy HH:mm}', TargetNullValue='—'}"
@@ -363,7 +370,7 @@
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <GridViewColumn Header="Salida" Width="120">
+                            <GridViewColumn Header="2ª pesada" Width="120">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding WeighOutTime, StringFormat='{}{0:dd/MM/yyyy HH:mm}', TargetNullValue='—'}"
@@ -405,7 +412,7 @@
                             </GridViewColumn>
                             <GridViewColumn Width="100">
                                 <GridViewColumn.Header>
-                                    <TextBlock Text="Peso entrada" TextAlignment="Right" />
+                                    <TextBlock Text="Bruto" TextAlignment="Right" />
                                 </GridViewColumn.Header>
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
@@ -415,7 +422,7 @@
                             </GridViewColumn>
                             <GridViewColumn Width="100">
                                 <GridViewColumn.Header>
-                                    <TextBlock Text="Peso salida" TextAlignment="Right" />
+                                    <TextBlock Text="Tara" TextAlignment="Right" />
                                 </GridViewColumn.Header>
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>

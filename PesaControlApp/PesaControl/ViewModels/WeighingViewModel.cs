@@ -173,8 +173,7 @@ public partial class WeighingViewModel : ObservableObject
     private int _stableWeightTimeoutSeconds = DefaultStableWeightTimeoutSeconds;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(StartWeighInCommand))]
-    [NotifyCanExecuteChangedFor(nameof(CompleteWeighOutCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RegisterWeighingCommand))]
     private bool _isWaitingForStableWeight;
 
     private bool CanRegisterWeight() => !IsWaitingForStableWeight;
@@ -295,7 +294,7 @@ public partial class WeighingViewModel : ObservableObject
             if (!IsWeighingIn && scale.Name == EntryScaleName)
                 EntryWeightText = WeightFormat.FormatKg(scale.CurrentWeight, scale.WeightDecimals);
 
-            if (scale.Name == EntryScaleName) UpdateMopCheck();
+            if (scale.Name == CurrentPassScaleName) UpdateMopCheck();
 
             if (!_exitCaptured && scale.Name == ExitScaleName)
                 ExitWeightText = WeightFormat.FormatKg(scale.CurrentWeight, scale.WeightDecimals);
@@ -401,7 +400,8 @@ public partial class WeighingViewModel : ObservableObject
         LicensePlate = value.LicensePlate;
         PlateCountry = value.PlateCountry;
         DispatchGuide = value.DispatchGuide ?? "";
-        if (value.MovementType != MovementType.None) MovementType = value.MovementType;
+        SelectedWeighingType = value.WeighingType;
+        if (value.WeighingType == WeighingType.Service) ServiceWithTare = !value.IsSinglePass;
         ErpDocumentRef = value.ErpDocumentRef ?? "";
         OperatorName = value.OperatorName;
         DriverName = value.DriverName;
@@ -440,26 +440,11 @@ public partial class WeighingViewModel : ObservableObject
     /// <summary>Módulo SAP (de pago). Con el módulo activo se piden recepción/despacho y el documento SAP.</summary>
     public SapModuleViewModel? Sap { get; set; }
 
-    // ── SAP: tipo de movimiento y documento ─────────────────
-    // El tipo elegido se mantiene entre pesajes: un puesto suele hacer siempre recepciones o siempre despachos.
-
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsReceipt), nameof(IsDispatch), nameof(ErpDocumentLabel))]
-    private MovementType _movementType = MovementType.None;
+    // ── SAP: documento ──────────────────────────────────────
+    // Recepción o despacho lo da el tipo de pesaje (WeighingViewModel.Type.cs).
 
     /// <summary>Número de la orden de compra (recepción) o del pedido (despacho) en SAP. Opcional.</summary>
     [ObservableProperty] private string _erpDocumentRef = "";
-
-    public bool IsReceipt
-    {
-        get => MovementType == MovementType.Receipt;
-        set { if (value) MovementType = MovementType.Receipt; }
-    }
-
-    public bool IsDispatch
-    {
-        get => MovementType == MovementType.Dispatch;
-        set { if (value) MovementType = MovementType.Dispatch; }
-    }
 
     // En S/4HANA el despacho se contabiliza sobre la entrega de salida; en Business One, sobre el pedido.
     public string ErpDocumentLabel => MovementType != MovementType.Dispatch ? "N° orden de compra SAP"
@@ -524,7 +509,6 @@ public partial class WeighingViewModel : ObservableObject
 
     // ── Weigh-in ───────────────────────────────────────────
 
-    [RelayCommand(CanExecute = nameof(CanRegisterWeight))]
     private async Task StartWeighInAsync()
     {
         if (string.IsNullOrWhiteSpace(LicensePlate))
@@ -569,8 +553,9 @@ public partial class WeighingViewModel : ObservableObject
             WeightDecimals = scale.WeightDecimals,
             EntryScaleName = EntryScaleName,
             DispatchGuide = NormalizedGuide(),
-            MovementType = Sap?.IsActive == true ? MovementType : MovementType.None,
-            ErpDocumentRef = Sap?.IsActive == true ? NormalizedErpRef() : null
+            WeighingType = SelectedWeighingType,
+            MovementType = MovementType,
+            ErpDocumentRef = ShowErpDocument ? NormalizedErpRef() : null
         };
         ApplyMopCheck(_currentRecord);
 
@@ -589,7 +574,7 @@ public partial class WeighingViewModel : ObservableObject
 
         EntryWeightText = WeightFormat.FormatKg(grossWeight, scale.WeightDecimals);
         IsWeighingIn = true;
-        StatusMessage = $"Pesada de entrada: {_currentRecord.TicketNumber}" + MopSuffix(_currentRecord);
+        StatusMessage = $"1ª pesada de {_currentRecord.WeighingTypeText.ToLowerInvariant()}: {_currentRecord.TicketNumber}" + MopSuffix(_currentRecord);
         if (_currentRecord.IsOverweight) ShowWarning(StatusMessage);
 
         // El pesaje ya está guardado: recién ahora se da paso al vehículo
@@ -608,7 +593,6 @@ public partial class WeighingViewModel : ObservableObject
 
     // ── Weigh-out ──────────────────────────────────────────
 
-    [RelayCommand(CanExecute = nameof(CanRegisterWeight))]
     private async Task CompleteWeighOutAsync()
     {
         try
@@ -640,8 +624,8 @@ public partial class WeighingViewModel : ObservableObject
 
             if (Math.Abs(record.GrossWeight - tareWeight) < 0.001m)
             {
-                StatusMessage = "Advertencia: peso de salida igual al de entrada. "
-                    + "Verifique que el vehículo haya salido de la báscula.";
+                StatusMessage = "Advertencia: la 2ª pesada es igual a la 1ª. "
+                    + "Verifique que el vehículo se haya cargado o descargado.";
             }
 
             record.WeighOutTime = DateTime.Now;
@@ -653,12 +637,10 @@ public partial class WeighingViewModel : ObservableObject
             record.Status = WeighingStatus.Completed;
             // En despacho la guía suele conocerse a la salida: se completa si se escribió ahora.
             if (NormalizedGuide() is { } guide) record.DispatchGuide = guide;
-            // Lo de SAP también puede completarse a la salida (p. ej. el pedido se conoce al cargar).
-            if (Sap?.IsActive == true)
-            {
-                if (MovementType != MovementType.None) record.MovementType = MovementType;
-                if (NormalizedErpRef() is { } erpRef) record.ErpDocumentRef = erpRef;
-            }
+            // El movimiento lo da el tipo con que se abrió; el documento SAP puede completarse ahora
+            // (p. ej. el pedido se conoce al cargar).
+            record.MovementType = WeighingTypes.Movement(record.WeighingType);
+            if (ShowErpDocument && NormalizedErpRef() is { } erpRef) record.ErpDocumentRef = erpRef;
             ApplyMopCheck(record);
 
             await _dataService.UpdateAsync(record);
@@ -667,14 +649,10 @@ public partial class WeighingViewModel : ObservableObject
             _exitCaptured = true;
 
             NewWeighing();
-            StatusMessage = $"Pesaje completado: {record.TicketNumber}" + MopSuffix(record);
-            if (Sap?.IsActive == true)
-            {
-                if (record.MovementType == MovementType.None)
-                    StatusMessage += " · No se envía a SAP: falta indicar recepción o despacho";
-                else
-                    await Sap.OnWeighingCompletedAsync(record.Id);
-            }
+            StatusMessage = $"{record.WeighingTypeText} completado: {record.TicketNumber} · neto {WeightFormat.FormatKg(record.NetWeight, record.WeightDecimals)}"
+                            + MopSuffix(record);
+            if (Sap?.IsActive == true && record.MovementType != MovementType.None)
+                await Sap.OnWeighingCompletedAsync(record.Id);
             if (record.IsOverweight) ShowWarning(StatusMessage);
 
             if (AccessAutomation != null)

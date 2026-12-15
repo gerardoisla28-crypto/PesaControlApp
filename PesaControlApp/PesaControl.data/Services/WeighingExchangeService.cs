@@ -114,6 +114,8 @@ public partial class WeighingExchangeService
         TicketNumber = r.TicketNumber,
         StationCode = r.StationCode,
         Status = r.Status,
+        WeighingType = r.WeighingType,
+        IsSinglePass = r.IsSinglePass,
         WeighInTime = r.WeighInTime,
         GrossWeight = r.GrossWeight,
         WeightDecimals = r.WeightDecimals,

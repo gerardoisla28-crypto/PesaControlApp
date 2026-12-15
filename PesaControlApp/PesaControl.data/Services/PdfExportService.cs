@@ -80,7 +80,7 @@ public class PdfExportService
             [
                 "Ticket", "Fecha Entrada", "Fecha Salida", "Patente",
                 "Producto", "Empresa", "Operador", "Conductor",
-                "Peso Ent.", "Peso Sal.", "Peso Neto", "Estado"
+                "Bruto", "Tara", "Peso Neto", "Estado"
             ];
 
             foreach (var header in headers)

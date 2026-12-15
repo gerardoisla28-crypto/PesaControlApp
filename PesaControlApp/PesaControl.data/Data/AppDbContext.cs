@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using PesaControl.Core.Models;
 using PesaControl.Data.Security;
 
@@ -61,6 +61,8 @@ public abstract class AppDbContext : DbContext
             entity.Property(e => e.AxleGroupLimits).HasMaxLength(120);
             entity.Property(e => e.DispatchGuide).HasMaxLength(30);
             entity.Property(e => e.MovementType).HasConversion<string>().HasMaxLength(10).HasDefaultValue(MovementType.None);
+            entity.Property(e => e.WeighingType).HasConversion<string>().HasMaxLength(12).HasDefaultValue(WeighingType.Reception);
+            entity.Property(e => e.IsSinglePass).HasDefaultValue(false);
             entity.Property(e => e.ErpDocumentRef).HasMaxLength(30);
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
             entity.HasOne(e => e.Product).WithMany().HasForeignKey(e => e.ProductId).OnDelete(DeleteBehavior.SetNull);
