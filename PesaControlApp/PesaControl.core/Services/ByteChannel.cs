@@ -111,6 +111,11 @@ public sealed class SerialChannel : ByteChannel
                 return n;
             }
             catch (TimeoutException) { return 0; }
+            // Windows aborta la lectura pendiente (ERROR_OPERATION_ABORTED) cuando el driver
+            // USB-serie limpia el búfer, el puerto se cierra o el visor se reinicia; .NET lo
+            // informa como OperationCanceledException aunque nadie haya pedido cancelar.
+            catch (OperationCanceledException) { return 0; }
+            catch (ObjectDisposedException) { return 0; }
             catch (InvalidOperationException) { return 0; }
             catch (IOException) { return 0; }
         }, ct);

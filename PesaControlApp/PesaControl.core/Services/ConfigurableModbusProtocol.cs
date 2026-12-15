@@ -106,7 +106,7 @@ public class ConfigurableModbusProtocol : IWeighingProtocol, IRawTrafficSource, 
                 _lastReading = reading.Value;
                 WeightChanged?.Invoke(this, reading.Value);
             }
-            catch (OperationCanceledException) { break; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (ObjectDisposedException) { break; }
             catch (Exception ex)
             {

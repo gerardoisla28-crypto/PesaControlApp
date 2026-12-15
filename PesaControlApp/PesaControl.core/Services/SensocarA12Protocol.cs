@@ -137,7 +137,7 @@ public class SensocarA12Protocol : IWeighingProtocol, IRawTrafficSource, IDispos
                 if (rawBytes.Length > 0)
                     ProcessIncomingBytes(rawBytes);
             }
-            catch (OperationCanceledException) { break; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (ObjectDisposedException) { break; }
             catch (Exception ex)
             {

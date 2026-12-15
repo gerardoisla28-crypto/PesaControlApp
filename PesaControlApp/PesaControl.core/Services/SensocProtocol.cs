@@ -141,7 +141,7 @@ public class SensocProtocol : IWeighingProtocol, IRawTrafficSource, IDisposable
                     ProcessIncomingData(text);
                 }
             }
-            catch (OperationCanceledException) { break; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (ObjectDisposedException) { break; }
             catch (Exception ex)
             {

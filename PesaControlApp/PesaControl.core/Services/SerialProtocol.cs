@@ -221,7 +221,7 @@ public class SerialProtocol : IWeighingProtocol, IRawTrafficSource, IDisposable
 
                 LogDebug($"LOOP", $"cycle={cycle} isValid={isValid} val={reading.Value} raw=<{(reading.RawData ?? "").Replace("\r","\\r").Replace("\n","\\n")}>");
             }
-            catch (OperationCanceledException) { break; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (ObjectDisposedException) { break; }
             catch (Exception ex)
             {

@@ -122,7 +122,7 @@ public class ConfigurableAsciiProtocol : IWeighingProtocol, IRawTrafficSource, I
                     ErrorOccurred?.Invoke(this, msg);
                 }
             }
-            catch (OperationCanceledException) { break; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (ObjectDisposedException) { break; }
             catch (Exception ex)
             {
