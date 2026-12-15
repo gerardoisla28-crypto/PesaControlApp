@@ -69,7 +69,16 @@ public partial class AccessAutomationViewModel : ObservableObject, IAccessOutput
         _ => "MANUAL"
     };
 
-    partial void OnStateChanged(AccessFlowState value) => OnPropertyChanged(nameof(StateTitle));
+    partial void OnStateChanged(AccessFlowState oldValue, AccessFlowState newValue)
+    {
+        OnPropertyChanged(nameof(StateTitle));
+        // Modo seguro: el operador debe enterarse aunque esté en otra pantalla.
+        if (newValue == AccessFlowState.Fault)
+            AppLog.DeviceError("Automatización de acceso", "Barrera y semáforo",
+                $"Modo seguro: {_controller.StatusText}");
+        else if (oldValue == AccessFlowState.Fault)
+            UI.Services.AlertCenter.Instance.Resolve("Automatización de acceso", "Barrera y semáforo");
+    }
 
     private void RefreshState()
     {
@@ -144,6 +153,7 @@ public partial class AccessAutomationViewModel : ObservableObject, IAccessOutput
         }
         catch (Exception ex)
         {
+            AppLog.Error("Automatización de acceso", "Error tras guardar la pesada", ex);
             StateText = $"Error en la automatización: {ex.Message}";
         }
     }
@@ -158,6 +168,7 @@ public partial class AccessAutomationViewModel : ObservableObject, IAccessOutput
         }
         catch (Exception ex)
         {
+            AppLog.Error("Automatización de acceso", "Error en el ciclo de la automatización", ex);
             StateText = $"Error en la automatización: {ex.Message}";
         }
         finally

@@ -236,8 +236,11 @@ public partial class TrafficLightViewModel : ObservableObject, IUnsavedChanges
         await ConnectAsync();
     }
 
-    private void OnServiceError(object? sender, string err) =>
+    private void OnServiceError(object? sender, string err)
+    {
+        AppLog.DeviceError("Semáforo", "Semáforo", err);
         App.Current?.Dispatcher.BeginInvoke(() => StatusMessage = $"Error: {err}");
+    }
 
     private void OnConnectionStatusChanged(object? sender, bool connected)
     {
@@ -245,6 +248,7 @@ public partial class TrafficLightViewModel : ObservableObject, IUnsavedChanges
         {
             IsConnected = connected;
             if (!connected) CurrentColor = TrafficLightColor.Off;
+            else AlertCenter.Instance.Resolve("Semáforo", "Semáforo");
         });
     }
 

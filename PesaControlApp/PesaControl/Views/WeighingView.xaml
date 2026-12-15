@@ -10,6 +10,13 @@
              Foreground="{StaticResource TextPrimaryBrush}">
 
     <UserControl.Resources>
+        <!-- Colores del visor de peso: alto contraste para leerlo de lejos -->
+        <SolidColorBrush x:Key="VisorBgBrush" Color="#0F172A" />
+        <SolidColorBrush x:Key="VisorLabelBrush" Color="#CBD5E1" />
+        <SolidColorBrush x:Key="VisorStableBrush" Color="#4ADE80" />
+        <SolidColorBrush x:Key="VisorMovingBrush" Color="#FBBF24" />
+        <SolidColorBrush x:Key="VisorOffBrush" Color="#475569" />
+
         <!-- Etiqueta sobre cada campo del formulario -->
         <Style x:Key="FieldLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11" />
@@ -114,18 +121,21 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <ItemsControl ItemsSource="{Binding ScaleDisplays}">
+                    <!-- Visor grande tipo indicador: fondo oscuro y dígitos claros para leerlo a distancia.
+                         Con varias básculas se reparten el ancho en partes iguales. -->
+                    <ItemsControl ItemsSource="{Binding ScaleDisplays}" Focusable="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <WrapPanel />
+                                <UniformGrid Rows="1" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Style="{StaticResource DisplayPanel}" Padding="16,12"
-                                        MinWidth="320" Margin="0,0,8,8">
+                                <Border Background="{StaticResource VisorBgBrush}" CornerRadius="10"
+                                        Padding="20,14,20,12" Margin="0,0,8,8" MinWidth="300">
                                     <Grid>
                                         <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
@@ -134,32 +144,36 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
 
-                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
-                                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource VisorLabelBrush}"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
 
-                                        <!-- Estado: ESTABLE / INESTABLE / SIN CONEXIÓN -->
-                                        <Border Grid.Column="1" CornerRadius="10" Padding="9,2"
-                                                Background="{Binding IsStable, Converter={StaticResource BoolToGreenRedBrush}}">
+                                        <!-- Estado: ESTABLE / EN MOVIMIENTO / SIN CONEXIÓN -->
+                                        <Border Grid.Column="1" CornerRadius="14" Padding="14,4">
                                             <Border.Style>
                                                 <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{StaticResource VisorMovingBrush}" />
                                                     <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsStable}" Value="True">
+                                                            <Setter Property="Background" Value="{StaticResource VisorStableBrush}" />
+                                                        </DataTrigger>
                                                         <DataTrigger Binding="{Binding IsConnected}" Value="False">
-                                                            <Setter Property="Background" Value="{StaticResource TextMutedBrush}" />
+                                                            <Setter Property="Background" Value="{StaticResource AccentRedBrush}" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
                                             </Border.Style>
-                                            <TextBlock FontSize="10" FontWeight="Bold" Foreground="White">
+                                            <TextBlock FontSize="16" FontWeight="Bold" Foreground="{StaticResource VisorBgBrush}">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
-                                                        <Setter Property="Text" Value="INESTABLE" />
+                                                        <Setter Property="Text" Value="EN MOVIMIENTO" />
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsStable}" Value="True">
                                                                 <Setter Property="Text" Value="ESTABLE" />
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding IsConnected}" Value="False">
                                                                 <Setter Property="Text" Value="SIN CONEXIÓN" />
+                                                                <Setter Property="Foreground" Value="White" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
@@ -167,24 +181,32 @@
                                             </TextBlock>
                                         </Border>
 
-                                        <TextBlock Grid.Row="1" Grid.ColumnSpan="2"
-                                                   Text="{Binding WeightText, StringFormat='{}{0} kg'}"
-                                                   FontFamily="Consolas"
-                                                   FontSize="52"
-                                                   FontWeight="Bold"
-                                                   HorizontalAlignment="Right"
-                                                   Margin="0,2,0,0">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="{Binding IsStable, Converter={StaticResource BoolToGreenRedBrush}}" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsConnected}" Value="False">
-                                                            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
+                                        <!-- El número se agranda hasta llenar el ancho disponible (y se achica si no cabe) -->
+                                        <Viewbox Grid.Row="1" Grid.ColumnSpan="2" Height="130" Stretch="Uniform"
+                                                 HorizontalAlignment="Right" Margin="0,6,0,0">
+                                            <TextBlock FontFamily="Consolas" FontWeight="Bold">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{StaticResource VisorMovingBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsStable}" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource VisorStableBrush}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsConnected}" Value="False">
+                                                                <Setter Property="Foreground" Value="{StaticResource VisorOffBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                                <Run Text="{Binding WeightText, Mode=OneWay}" FontSize="110" /><Run Text=" kg" FontSize="44" />
+                                            </TextBlock>
+                                        </Viewbox>
+
+                                        <!-- Sin conexión: qué hacer, en el mismo visor -->
+                                        <TextBlock Grid.Row="2" Grid.ColumnSpan="2" FontSize="14" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource VisorLabelBrush}" Margin="0,6,0,0"
+                                                   Visibility="{Binding IsConnected, Converter={StaticResource InverseBoolToVis}}"
+                                                   Text="Sin lectura de la báscula. Pulse «Conectar». Si no conecta: revise que el indicador esté encendido, el cable al PC y el puerto COM en Configuración › Báscula." />
                                     </Grid>
                                 </Border>
                             </DataTemplate>

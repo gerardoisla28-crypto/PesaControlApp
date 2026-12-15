@@ -328,11 +328,17 @@ public partial class WeighingViewModel : ObservableObject
             ConnectionStatus = IsConnected ? "Conectado" : "Desconectado";
             if (!connected)
                 StatusMessage = $"Báscula {scale.Name} desconectada";
+            else
+                AlertCenter.Instance.Resolve(ScaleAlertArea, scale.Name);
         });
     }
 
+    /// <summary>Área con la que se registran los errores de báscula (la franja de avisos los agrupa por ella).</summary>
+    public const string ScaleAlertArea = "Báscula";
+
     private void OnScaleError(ScaleInstance scale, string error)
     {
+        AppLog.DeviceError(ScaleAlertArea, scale.Name, error);
         RunOnUi(() =>
         {
             StatusMessage = $"{scale.Name}: {error}";
@@ -448,6 +454,9 @@ public partial class WeighingViewModel : ObservableObject
             var connected = _scaleManager.Scales.Count(s => s.IsConnected);
             var total = _scaleManager.Scales.Count;
 
+            foreach (var scale in _scaleManager.Scales.Where(s => !s.IsConnected))
+                AppLog.DeviceError(ScaleAlertArea, scale.Name, "No se pudo conectar con el indicador de la báscula");
+
             if (connected == 0)
                 StatusMessage = "Error: no se pudo conectar. Verifique puerto COM, cable y configuración.";
             else if (connected < total)
@@ -457,6 +466,7 @@ public partial class WeighingViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            AppLog.Error(ScaleAlertArea, "Error al conectar las básculas", ex);
             StatusMessage = $"Error de conexión: {ex.Message}";
         }
     }
@@ -526,7 +536,18 @@ public partial class WeighingViewModel : ObservableObject
         };
         ApplyMopCheck(_currentRecord);
 
-        _currentRecord = await _dataService.CreateAsync(_currentRecord);
+        try
+        {
+            _currentRecord = await _dataService.CreateAsync(_currentRecord);
+        }
+        catch (Exception ex)
+        {
+            // No quedó guardado: no se da paso al vehículo y el operador ve qué hacer.
+            _currentRecord = null;
+            AppLog.Error("Base de datos", "No se pudo guardar la pesada de entrada", ex);
+            ShowWarning($"No se guardó la entrada: {ex.Message}");
+            return;
+        }
 
         EntryWeightText = WeightFormat.FormatKg(grossWeight, scale.WeightDecimals);
         IsWeighingIn = true;
@@ -618,6 +639,7 @@ public partial class WeighingViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            AppLog.Error("Pesaje", "No se pudo completar la pesada de salida", ex);
             StatusMessage = $"Error al finalizar: {ex.Message}";
         }
     }
