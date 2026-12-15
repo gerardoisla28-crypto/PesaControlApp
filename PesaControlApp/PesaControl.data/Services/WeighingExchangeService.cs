@@ -136,6 +136,8 @@ public partial class WeighingExchangeService
         AxleGroups = r.AxleGroups,
         LegalMaxKg = r.LegalMaxKg,
         OverweightKg = r.OverweightKg,
+        AxleGroupLimits = r.AxleGroupLimits,
+        DispatchGuide = r.DispatchGuide,
         ProductName = r.Product?.Name,
         CompanyRut = r.Company?.RUT,
         CompanyName = r.Company?.Name

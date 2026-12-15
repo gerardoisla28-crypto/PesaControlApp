@@ -25,6 +25,7 @@ public partial class RegistroDetailPopup : Window
     public string ExitDate { get; }
     public string Notes { get; }
     public string MopDetail { get; }
+    public string DispatchGuide { get; }
     public string StatusText { get; }
     public Brush StatusColor { get; }
     public WeighingRecord Record { get; }
@@ -53,6 +54,7 @@ public partial class RegistroDetailPopup : Window
             ? $"{$"{record.MopCode} {record.AxleGroups}".Trim()} · máximo legal {MopCalculator.FormatKg(legal)} · "
               + (record.IsOverweight ? $"FUERA DE NORMA, excede {MopCalculator.FormatKg(record.OverweightKg!.Value)}" : "dentro de norma")
             : "No se controló";
+        DispatchGuide = string.IsNullOrWhiteSpace(record.DispatchGuide) ? "—" : record.DispatchGuide;
 
         StatusText = record.Status switch
         {

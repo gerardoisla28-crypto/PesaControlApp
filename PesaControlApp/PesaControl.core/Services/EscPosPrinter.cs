@@ -115,6 +115,8 @@ public class EscPosPrinter : ITicketPrinter
         sb.AppendLine($"Conductor: {record.DriverName}");
         sb.AppendLine($"Producto:  {record.Product?.Name ?? "-"}");
         sb.AppendLine($"Empresa:   {record.Company?.Name ?? "-"}");
+        foreach (var line in PesaControl.Core.Models.MopCalculator.CertificateHeaderLines(record, template?.ScaleNumber, template?.ScaleLocation))
+            sb.AppendLine(line);
         sb.AppendLine(new string('-', 32));
 
         sb.Append("\x1B\x61\x01");

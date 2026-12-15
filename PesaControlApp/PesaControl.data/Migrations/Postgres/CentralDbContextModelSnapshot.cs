@@ -575,12 +575,20 @@ namespace PesaControl.Data.Migrations.Postgres
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AxleGroupLimits")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<string>("AxleGroups")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
                     b.Property<int?>("CompanyId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("DispatchGuide")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<string>("DriverName")
                         .IsRequired()

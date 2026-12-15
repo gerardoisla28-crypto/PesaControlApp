@@ -105,6 +105,7 @@ public partial class WeighingViewModel
         record.AxleGroups = string.Join(" ", MopCalculator.ParseGroups(SelectedRodado.Groups));
         record.LegalMaxKg = _mopLimit.LegalMaxKg;
         record.OverweightKg = _mopLimit.ExcessKg(Math.Max(record.GrossWeight, record.TareWeight));
+        record.AxleGroupLimits = MopCalculator.FormatGroupLimits(_mopLimit);
     }
 
     private string MopSuffix(WeighingRecord record)

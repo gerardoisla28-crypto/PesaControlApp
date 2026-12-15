@@ -102,6 +102,8 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
 
     [ObservableProperty] private string? _selectedTicketPrinter;
     [ObservableProperty] private string _selectedTicketPrinterModeName = EscPosModeName;
+    [ObservableProperty] private string _ticketScaleNumber = "";
+    [ObservableProperty] private string _ticketScaleLocation = "";
     [ObservableProperty] private string _ticketPrinterMessage = "";
     [ObservableProperty] private bool _isTestingTicketPrinter;
 
@@ -109,7 +111,7 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
         => SelectedTicketPrinterModeName == WindowsModeName ? TicketPrinterMode.Windows : TicketPrinterMode.EscPos;
 
     private TicketPrintSettings CurrentTicketSettings
-        => new((SelectedTicketPrinter ?? "").Trim(), SelectedTicketPrinterMode);
+        => new((SelectedTicketPrinter ?? "").Trim(), SelectedTicketPrinterMode, TicketScaleNumber.Trim(), TicketScaleLocation.Trim());
 
     private bool TicketPrinterDirty => CurrentTicketSettings != _savedTicketSettings;
 
@@ -121,6 +123,8 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
 
         SelectedTicketPrinter = settings.PrinterName;
         SelectedTicketPrinterModeName = settings.Mode == TicketPrinterMode.Windows ? WindowsModeName : EscPosModeName;
+        TicketScaleNumber = settings.ScaleNumber;
+        TicketScaleLocation = settings.ScaleLocation;
     }
 
     [RelayCommand]

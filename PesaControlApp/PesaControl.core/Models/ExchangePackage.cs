@@ -78,6 +78,8 @@ public class ExchangeWeighing
     public string? AxleGroups { get; set; }
     public decimal? LegalMaxKg { get; set; }
     public decimal? OverweightKg { get; set; }
+    public string? AxleGroupLimits { get; set; }
+    public string? DispatchGuide { get; set; }
 
     // Referencias por datos, no por Id
     public string? ProductName { get; set; }

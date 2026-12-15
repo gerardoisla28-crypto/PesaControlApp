@@ -277,7 +277,13 @@
                                 </Border>
                             </StackPanel>
 
-                            <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2">
+                            <StackPanel Grid.Row="1" Grid.Column="2">
+                                <TextBlock Text="Guía de despacho" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding DispatchGuide, UpdateSourceTrigger=PropertyChanged}" MaxLength="30"
+                                         ToolTip="Número de la guía de despacho (opcional). Se imprime en el ticket." />
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,10,0">
                                 <TextBlock Text="Conductor" Style="{StaticResource FieldLabel}" />
                                 <ComboBox ItemsSource="{Binding DriversView}"
                                           Text="{Binding DriverName, UpdateSourceTrigger=PropertyChanged}"

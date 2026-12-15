@@ -255,6 +255,8 @@ public partial class WeighingExchangeService
             AxleGroups = i.AxleGroups,
             LegalMaxKg = i.LegalMaxKg,
             OverweightKg = i.OverweightKg,
+            AxleGroupLimits = i.AxleGroupLimits,
+            DispatchGuide = i.DispatchGuide,
             CompanyId = companyId,
             ProductId = productId
         };
@@ -325,7 +327,9 @@ public partial class WeighingExchangeService
                 {
                     local.MopCode = i.MopCode; local.AxleGroups = i.AxleGroups;
                     local.LegalMaxKg = i.LegalMaxKg; local.OverweightKg = i.OverweightKg;
+                    local.AxleGroupLimits = i.AxleGroupLimits;
                 }
+                if (string.IsNullOrEmpty(local.DispatchGuide)) local.DispatchGuide = i.DispatchGuide;
                 changed = true;
             }
             else

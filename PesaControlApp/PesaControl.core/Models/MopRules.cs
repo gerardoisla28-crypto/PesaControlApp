@@ -124,17 +124,50 @@ public static class MopCalculator
     public const string CertificateNote =
         "El presente certificado no podrá ser entregado a quien exceda los pesos permitidos que establece el Decreto M.O.P. N° 158, de 1980.";
 
+    /// <summary>"RS:7000 2RD:18000" a partir de los límites del rodado (se guarda en el pesaje).</summary>
+    public static string FormatGroupLimits(MopLimit limit)
+        => string.Join(" ", limit.Groups.Where(g => g.Known)
+            .Select(g => $"{g.Code}:{g.AllowedKg.ToString("0", CultureInfo.InvariantCulture)}"));
+
+    /// <summary>Lee lo que escribe <see cref="FormatGroupLimits"/>; ignora lo que no entiende.</summary>
+    public static IReadOnlyList<(string Code, decimal Kg)> ParseGroupLimits(string? text)
+        => (text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(part => part.Split(':'))
+            .Where(p => p.Length == 2 && decimal.TryParse(p[1], NumberStyles.Number, CultureInfo.InvariantCulture, out _))
+            .Select(p => (p[0], decimal.Parse(p[1], CultureInfo.InvariantCulture)))
+            .ToList();
+
     /// <summary>Líneas del ticket con el control por eje; vacío si el pesaje no se controló.</summary>
     public static IReadOnlyList<string> TicketLines(WeighingRecord r)
     {
         if (r.LegalMaxKg is not { } legal) return [];
-        var lines = new List<string>
+        var lines = new List<string> { $"Tipo camión MOP: {$"{r.MopCode} {r.AxleGroups}".Trim()}" };
+
+        var groups = ParseGroupLimits(r.AxleGroupLimits);
+        if (groups.Count > 0)
         {
-            $"Clasif. MOP: {$"{r.MopCode} {r.AxleGroups}".Trim()}",
-            $"Máx. legal:  {FormatKg(legal)}",
-            r.IsOverweight ? $"FUERA DE NORMA: excede {FormatKg(r.OverweightKg!.Value)}" : "Dentro de norma",
-            CertificateNote
-        };
+            lines.Add("Máx. por conjunto:");
+            lines.AddRange(groups.Select(g => $"  {g.Code,-4} {FormatKg(g.Kg)}"));
+        }
+        lines.Add($"Máx. peso total: {FormatKg(legal)}");
+        lines.Add("Peso por eje y por conjunto: no medido (báscula de plataforma completa)");
+        lines.Add(r.IsOverweight ? $"FUERA DE NORMA: excede {FormatKg(r.OverweightKg!.Value)}" : "Dentro de norma");
+        lines.Add(CertificateNote);
+        return lines;
+    }
+
+    /// <summary>Datos del generador de carga y de la balanza que pide el certificado (los que existan).</summary>
+    public static IReadOnlyList<string> CertificateHeaderLines(WeighingRecord r, string? scaleNumber, string? scaleLocation)
+    {
+        var lines = new List<string>();
+        if (r.Company is { } c)
+        {
+            if (!string.IsNullOrWhiteSpace(c.RUT)) lines.Add($"RUT:       {c.RUT}");
+            if (!string.IsNullOrWhiteSpace(c.Address)) lines.Add($"Dirección: {c.Address}");
+        }
+        if (!string.IsNullOrWhiteSpace(r.DispatchGuide)) lines.Add($"Guía desp.: {r.DispatchGuide}");
+        if (!string.IsNullOrWhiteSpace(scaleNumber)) lines.Add($"Balanza N°: {scaleNumber}");
+        if (!string.IsNullOrWhiteSpace(scaleLocation)) lines.Add($"Ubicación: {scaleLocation}");
         return lines;
     }
 }
