@@ -22,7 +22,7 @@ Se vende aparte: cada equipo necesita una **clave de activación** firmada por e
 - El ticket va en `NumAtCard` (B1) o en el texto de cabecera del documento de material (S/4) y sirve para **no duplicar**: antes de crear se busca si ya existe.
 - El envío es en segundo plano (`SapModuleViewModel`, cada minuto y al completar un pesaje) con la cola `ErpExports` (`ErpOutboxService`): reintentos con espera creciente (1 min a 12 h); los errores de datos (orden cerrada, código que no existe) pasan a **Revisar** sin reintentar. El pesaje nunca espera a SAP.
 - Los errores se ven en la franja de avisos (área "SAP") y en Configuración › SAP › Cola de envíos, con **Reintentar** y **Descartar**.
-- **Carga mixta** (módulo aparte «Varios productos por pesaje», clave `--modulo productos`): el documento lleva una línea por producto con sus kilos (B1: una `DocumentLine` por producto, contra su línea abierta de la orden o pedido; S/4: una posición del documento de material por producto, o la cantidad de cada posición de la entrega). Cada producto necesita su código SAP en Catálogos; si falta, el envío pasa a **Revisar**.
+- **Carga mixta** (módulo «Varios productos por pesaje», lo habilita el SuperAdmin en Configuración › Varios productos, sin clave): el documento lleva una línea por producto con sus kilos (B1: una `DocumentLine` por producto, contra su línea abierta de la orden o pedido; S/4: una posición del documento de material por producto, o la cantidad de cada posición de la entrega). Cada producto necesita su código SAP en Catálogos; si falta, el envío pasa a **Revisar**.
 - Un pesaje anulado después de enviarse deja un aviso para anular el documento a mano en SAP.
 - Contraseña cifrada con DPAPI; solo `https://`; certificado propio aceptado solo por su huella SHA-256 (nunca se desactiva la verificación).
 
@@ -37,7 +37,7 @@ Se vende aparte: cada equipo necesita una **clave de activación** firmada por e
 
 1. **Una sola vez, en el PC del fabricante:** `dotnet run --project PesaControl.LicenseTool -- keygen` crea `%USERPROFILE%\PesaControl-Licencias\clave-privada.pem` y escribe la clave pública en `PesaControl.core/Licensing/LicensePublicKey.cs`. Se compila y se sube ese archivo; **la privada nunca va a GitHub ni al cliente** (está en `.gitignore`) y hay que respaldarla: si se pierde, todas las claves emitidas deben reemitirse con una nueva.
 2. El cliente abre Configuración › SAP, copia el **código de este equipo** (huella del identificador de Windows) y lo envía.
-3. `dotnet run --project PesaControl.LicenseTool -- emitir --modulo sap --equipo XXXX-XXXX-XXXX-XXXX --cliente "Nombre" [--vence 2027-12-31]` imprime la clave (`PC1.…`) y la anota en `emitidas.csv`. Para el módulo de varios productos se usa `--modulo productos` (el cliente lo activa en Configuración › Varios productos; el código de equipo es el mismo).
+3. `dotnet run --project PesaControl.LicenseTool -- emitir --modulo sap --equipo XXXX-XXXX-XXXX-XXXX --cliente "Nombre" [--vence 2027-12-31]` imprime la clave (`PC1.…`) y la anota en `emitidas.csv`.
 4. El cliente la pega y pulsa **Activar**. Se comprueba sin conexión: firma, módulo, equipo y vencimiento.
 
 Notas: la clave queda atada al equipo; al reinstalar Windows cambia el código y hay que emitir otra. Con una suscripción anual se usa `--vence`. La protección impide copiar la clave a otro equipo, pero no resiste a quien modifique el programa (como cualquier licencia sin servidor).

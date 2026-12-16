@@ -38,10 +38,10 @@ public partial class DashboardWindow : Window
         try { await sap.LoadAsync(); }
         catch (Exception ex) { AppLog.Error(SapModuleViewModel.AlertArea, "No se pudo leer la configuración de SAP", ex); }
 
-        // Módulo «Varios productos por pesaje» (de pago): sin clave, un producto por pesaje.
+        // Módulo «Varios productos por pesaje»: lo habilita el SuperAdmin; apagado, un producto por pesaje.
         var multiProduct = new MultiProductModuleViewModel(dbService);
         try { await multiProduct.LoadAsync(); }
-        catch (Exception ex) { AppLog.Error("Licencias", "No se pudo leer la clave del módulo de varios productos", ex); }
+        catch (Exception ex) { AppLog.Error("Configuración", "No se pudo leer si el módulo de varios productos está habilitado", ex); }
 
         return new DashboardWindow(currentUser, dbService, scaleManager, sysConfigs, modules, sap, multiProduct);
     }

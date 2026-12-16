@@ -19,7 +19,7 @@ public partial class ProductLineEntry : ObservableObject
 }
 
 /// <summary>
-/// Módulo «Varios productos por pesaje» (de pago) en Pesaje. Con el módulo activo, la casilla «Carga mixta»
+/// Módulo «Varios productos por pesaje» en Pesaje (lo habilita el SuperAdmin). Con el módulo activo, la casilla «Carga mixta»
 /// cambia el producto único por una lista de productos: el operador escribe los kilos de cada uno salvo el
 /// último, que se lleva el resto del neto medido. Sin módulo, el pesaje sigue con un solo producto.
 /// </summary>
@@ -27,7 +27,7 @@ public partial class WeighingViewModel
 {
     private MultiProductModuleViewModel? _multiProduct;
 
-    /// <summary>Módulo de varios productos (lo asigna DashboardWindow). Null o sin clave: un producto por pesaje.</summary>
+    /// <summary>Módulo de varios productos (lo asigna DashboardWindow). Null o apagado: un producto por pesaje.</summary>
     public MultiProductModuleViewModel? MultiProduct
     {
         get => _multiProduct;
@@ -47,7 +47,7 @@ public partial class WeighingViewModel
         OnPropertyChanged(nameof(ShowSingleProduct));
     });
 
-    /// <summary>Módulo con clave y habilitado por el SuperAdmin: se ofrece la casilla «Carga mixta».</summary>
+    /// <summary>Módulo habilitado por el SuperAdmin: se ofrece la casilla «Carga mixta».</summary>
     public bool IsMultiProductAvailable => MultiProduct?.IsActive == true;
 
     /// <summary>Casilla «Carga mixta (varios productos)».</summary>
@@ -192,7 +192,7 @@ public partial class WeighingViewModel
                 record.ProductLinesJson = null;
                 record.ProductId = SelectedProduct?.Id;
             }
-            // Sin módulo (p. ej. venció la clave) se respetan las líneas con que se abrió.
+            // Con el módulo apagado entre la 1ª y la 2ª pesada se respetan las líneas con que se abrió.
             else if (record.HasProductLines && netKg is { } kept)
             {
                 var split = ProductLines.Distribute(record.ProductLineItems, kept, record.WeightDecimals);

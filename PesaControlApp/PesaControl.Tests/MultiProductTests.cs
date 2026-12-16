@@ -1,9 +1,7 @@
 using System.Net;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
-using PesaControl.Core.Licensing;
 using PesaControl.Core.Models;
 using PesaControl.Data.Data;
 using PesaControl.Data.Repositories;
@@ -11,7 +9,7 @@ using PesaControl.Data.Services.Erp;
 
 namespace PesaControl.Tests;
 
-/// <summary>Módulo «Varios productos por pesaje»: reparto del neto, clave, filtros, reportes y envío a SAP.</summary>
+/// <summary>Módulo «Varios productos por pesaje»: reparto del neto, filtros, reportes y envío a SAP.</summary>
 public class MultiProductTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "pesacontrol-tests-" + Guid.NewGuid().ToString("N"));
@@ -75,21 +73,6 @@ public class MultiProductTests : IDisposable
         Assert.Equal("Arena", single.ProductText);
         Assert.Empty(ProductLines.TicketLines(single));
         Assert.Equal(8000, single.ProductBreakdown().Single().Kg);
-    }
-
-    // ── Clave ────────────────────────────────────────────────
-
-    [Fact]
-    public void Sap_key_does_not_activate_the_multi_product_module()
-    {
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var verifier = new LicenseVerifier(Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()));
-        var machine = MachineIdentity.FromRawId("equipo");
-        var today = new DateOnly(2026, 12, 16);
-        string Issue(string module) => LicenseVerifier.Sign(new ModuleLicense { Module = module, MachineCode = machine, Customer = "C", IssuedOn = today }, key);
-
-        Assert.Equal(LicenseState.Valid, verifier.Check(Issue(PaidModules.MultiProduct), PaidModules.MultiProduct, machine, today).State);
-        Assert.Equal(LicenseState.OtherModule, verifier.Check(Issue(PaidModules.Sap), PaidModules.MultiProduct, machine, today).State);
     }
 
     // ── Base de datos: guardado y filtro por producto ────────

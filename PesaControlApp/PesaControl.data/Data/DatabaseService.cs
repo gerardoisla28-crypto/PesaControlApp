@@ -363,9 +363,6 @@ public class DatabaseService
 
     public const string SapLicenseKey = "license_sap";
 
-    /// <summary>Clave de activación del módulo «Varios productos por pesaje».</summary>
-    public const string MultiProductLicenseKey = "license_productos";
-
     /// <summary>"1" si el SuperAdmin habilitó el módulo en Pesaje (viene apagado).</summary>
     public const string MultiProductEnabledKey = "module_multi_product_enabled";
     private const string SapPrefix = "sap_";
