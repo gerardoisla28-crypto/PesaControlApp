@@ -108,6 +108,36 @@ public class LocalWeighingDataService : IWeighingDataService
         return record;
     }
 
+    public async Task<WeighingRecord> CorrectPlateAsync(int recordId, string newPlate, string correctedBy)
+    {
+        var plate = PlateCorrection.Normalize(newPlate);
+        if (plate.Length == 0)
+            throw new ArgumentException("Escriba la patente.", nameof(newPlate));
+        if (plate.Length > PlateCorrection.MaxPlateLength)
+            throw new ArgumentException($"La patente no puede tener más de {PlateCorrection.MaxPlateLength} caracteres.", nameof(newPlate));
+
+        using var ctx = _db.CreateContext();
+        var record = await ctx.WeighingRecords
+            .Include(w => w.Product)
+            .Include(w => w.Company)
+            .FirstOrDefaultAsync(w => w.Id == recordId)
+            ?? throw new InvalidOperationException("No se encontró el pesaje.");
+        if (record.Status != WeighingStatus.WeighingIn)
+            throw new InvalidOperationException($"El pesaje {record.TicketNumber} ya no está en planta: la patente no se puede corregir.");
+        if (record.LicensePlate == plate) return record;
+
+        // Dos pesajes abiertos con la misma patente no se podrían distinguir en la 2ª pesada.
+        var other = await ctx.WeighingRecords.AsNoTracking()
+            .FirstOrDefaultAsync(w => w.LicensePlate == plate && w.Status == WeighingStatus.WeighingIn && w.Id != recordId);
+        if (other is not null)
+            throw new InvalidOperationException($"La patente {plate} ya tiene un pesaje abierto ({other.TicketNumber}).");
+
+        record.Notes = PlateCorrection.AppendNote(record.Notes, record.LicensePlate, plate, correctedBy.Trim(), DateTime.Now);
+        record.LicensePlate = plate;
+        await ctx.SaveChangesAsync();
+        return record;
+    }
+
     public async Task<WeighingRecord?> GetByIdAsync(int id)
     {
         using var ctx = _db.CreateContext();

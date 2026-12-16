@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using PesaControl.Core.Models;
 using PesaControl.Core.Services;
+using PesaControl.Data.Services.Erp;
 using PesaControl.UI.Services;
 
 namespace PesaControl.UI.ViewModels;
@@ -76,15 +77,72 @@ public partial class WeighingViewModel
     [RelayCommand(CanExecute = nameof(CanRegisterWeight))]
     private async Task CancelWeighingAsync()
     {
-        if (_currentRecord is not { } record) return;
+        if (_currentRecord is { } record) await CancelRecordAsync(record);
+    }
 
+    /// <summary>Saca de planta un camión sin 2ª pesada: anula su pesaje, esté o no cargado en el formulario.</summary>
+    [RelayCommand(CanExecute = nameof(CanRegisterWeight))]
+    private async Task RemoveFromPlantAsync(InPlantItem? item)
+    {
+        if (item is not null) await CancelRecordAsync(item.Record);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRegisterWeight))]
+    private async Task CorrectPlateAsync(InPlantItem? item)
+    {
+        if (item is null) return;
+        var record = item.Record;
+        var oldPlate = record.LicensePlate;
+        var plate = CorrectPlateDialog.Ask(record);
+        if (plate is null || plate == oldPlate) return;
+
+        WeighingRecord saved;
+        try
+        {
+            saved = await _dataService.CorrectPlateAsync(record.Id, plate, SessionUser);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            // Regla del pesaje (patente repetida, ya salió), no una falla: basta con avisar.
+            ShowWarning($"No se corrigió la patente: {ex.Message}");
+            await RefreshInPlantAsync();
+            return;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Pesaje", $"No se pudo corregir la patente del pesaje {record.TicketNumber}", ex);
+            ShowWarning($"No se corrigió la patente: {ex.Message}");
+            return;
+        }
+
+        // El pesaje cargado en el formulario se guarda entero en la 2ª pesada: sin esto, volvería la patente anterior.
+        if (IsLoadedInForm(record.Id))
+        {
+            foreach (var loaded in new[] { _currentRecord, SelectedRecord })
+            {
+                if (loaded?.Id != record.Id) continue;
+                loaded.LicensePlate = saved.LicensePlate;
+                loaded.Notes = saved.Notes;
+            }
+            LicensePlate = saved.LicensePlate;
+        }
+        StatusMessage = $"Patente corregida: {oldPlate} → {saved.LicensePlate} ({saved.TicketNumber})";
+        await LoadActiveWeighingsAsync();
+        WeakReferenceMessenger.Default.Send(new WeighingDataChangedMessage());
+    }
+
+    private string SessionUser => string.IsNullOrWhiteSpace(_sessionOperatorName) ? OperatorName : _sessionOperatorName;
+
+    private bool IsLoadedInForm(int recordId) => _currentRecord?.Id == recordId || SelectedRecord?.Id == recordId;
+
+    private async Task CancelRecordAsync(WeighingRecord record)
+    {
         var reason = CancelWeighingDialog.Ask(record);
         if (reason is null) return;
 
         try
         {
-            var user = string.IsNullOrWhiteSpace(_sessionOperatorName) ? OperatorName : _sessionOperatorName;
-            await _dataService.CancelAsync(record.Id, reason, user);
+            await _dataService.CancelAsync(record.Id, reason, SessionUser);
         }
         catch (Exception ex)
         {
@@ -93,10 +151,30 @@ public partial class WeighingViewModel
             return;
         }
 
+        await NotifyErpCancelledAsync(record);
+
         // Se limpia el formulario: si quedara cargado, «Registrar» volvería a abrir el pesaje anulado.
-        NewWeighing();
+        // Si está cargado otro camión, no se toca.
+        if (IsLoadedInForm(record.Id)) NewWeighing();
         StatusMessage = $"Pesaje anulado: {record.TicketNumber} · {reason}";
         await LoadActiveWeighingsAsync();
         WeakReferenceMessenger.Default.Send(new WeighingDataChangedMessage());
+    }
+
+    /// <summary>
+    /// Saca el pesaje de la cola de SAP o, si ya se envió, deja el aviso para anularlo allá. Va aunque el módulo
+    /// esté apagado: pudo enviarse antes. Nunca lanza: la anulación ya quedó guardada.
+    /// </summary>
+    private async Task NotifyErpCancelledAsync(WeighingRecord record)
+    {
+        if (_dbService is null) return;
+        try
+        {
+            await new ErpOutboxService(_dbService).OnCancelledAsync(record.Id);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("ERP", $"No se pudo avisar a SAP de la anulación del pesaje {record.TicketNumber}", ex);
+        }
     }
 }

@@ -14,6 +14,11 @@ public interface IWeighingDataService
     /// o si el pesaje ya se completó o anuló.
     /// </summary>
     Task<WeighingRecord> CancelAsync(int recordId, string reason, string cancelledBy);
+    /// <summary>
+    /// Corrige la patente de un camión en planta y deja constancia en las notas. Con la misma patente no cambia nada.
+    /// Falla si el pesaje ya no está abierto o si la patente nueva tiene otro pesaje abierto.
+    /// </summary>
+    Task<WeighingRecord> CorrectPlateAsync(int recordId, string newPlate, string correctedBy);
     Task<WeighingRecord?> GetByIdAsync(int id);
     Task<WeighingRecord?> GetByTicketNumberAsync(string ticketNumber);
     Task<WeighingRecord?> GetActiveByPlateAsync(string plate);

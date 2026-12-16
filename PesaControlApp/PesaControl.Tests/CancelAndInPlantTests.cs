@@ -25,12 +25,12 @@ public class CancelAndInPlantTests : IDisposable
         try { Directory.Delete(_dir, true); } catch (IOException) { }
     }
 
-    private async Task<int> AddAsync(string ticket, WeighingStatus status, DateTime weighIn)
+    private async Task<int> AddAsync(string ticket, WeighingStatus status, DateTime weighIn, string plate = "ABCD12", string notes = "")
     {
         await using var ctx = _db.CreateContext();
         var record = new WeighingRecord
         {
-            TicketNumber = ticket, StationCode = "P01", LicensePlate = "ABCD12", WeighInTime = weighIn,
+            TicketNumber = ticket, StationCode = "P01", LicensePlate = plate, Notes = notes, WeighInTime = weighIn,
             GrossWeight = 38000, Status = status
         };
         ctx.WeighingRecords.Add(record);
@@ -94,6 +94,114 @@ public class CancelAndInPlantTests : IDisposable
         var tickets = (await _service.GetActiveAsync()).Select(r => r.TicketNumber).Order();
 
         Assert.Equal(["P01-1", "P01-2"], tickets);
+    }
+
+    [Fact]
+    public async Task Corregir_patente_normaliza_y_deja_nota()
+    {
+        await _db.InitializeAsync();
+        var id = await AddAsync("P01-1", WeighingStatus.WeighingIn, DateTime.Now, notes: "Carga frágil");
+
+        await _service.CorrectPlateAsync(id, "  wxyz-98 ", "Ana Soto");
+
+        var saved = (await _service.GetByIdAsync(id))!;
+        Assert.Equal("WXYZ-98", saved.LicensePlate);
+        Assert.StartsWith("Carga frágil [", saved.Notes);
+        Assert.EndsWith("] Patente corregida de ABCD12 a WXYZ-98 por Ana Soto.", saved.Notes);
+        Assert.Equal(id, (await _service.GetActiveByPlateAsync("WXYZ-98"))!.Id);
+        Assert.Null(await _service.GetActiveByPlateAsync("ABCD12"));
+    }
+
+    [Fact]
+    public async Task Corregir_con_la_misma_patente_no_cambia_nada()
+    {
+        await _db.InitializeAsync();
+        var id = await AddAsync("P01-1", WeighingStatus.WeighingIn, DateTime.Now);
+
+        await _service.CorrectPlateAsync(id, " abcd12 ", "Ana Soto");
+
+        Assert.Equal("", (await _service.GetByIdAsync(id))!.Notes);
+    }
+
+    [Theory]
+    [InlineData(WeighingStatus.Completed)]
+    [InlineData(WeighingStatus.Cancelled)]
+    public async Task No_se_corrige_la_patente_si_el_camion_no_esta_en_planta(WeighingStatus status)
+    {
+        await _db.InitializeAsync();
+        var id = await AddAsync("P01-1", status, DateTime.Now);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CorrectPlateAsync(id, "WXYZ98", "Ana Soto"));
+
+        Assert.Equal("ABCD12", (await _service.GetByIdAsync(id))!.LicensePlate);
+    }
+
+    [Fact]
+    public async Task No_se_corrige_a_una_patente_que_ya_esta_en_planta_ni_a_una_invalida()
+    {
+        await _db.InitializeAsync();
+        var id = await AddAsync("P01-1", WeighingStatus.WeighingIn, DateTime.Now);
+        await AddAsync("P01-2", WeighingStatus.WeighingIn, DateTime.Now, plate: "WXYZ98");
+        await AddAsync("P01-3", WeighingStatus.Completed, DateTime.Now, plate: "JKLM11");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CorrectPlateAsync(id, "WXYZ98", "Ana Soto"));
+        Assert.Contains("P01-2", error.Message);
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.CorrectPlateAsync(id, "  ", "Ana Soto"));
+        await Assert.ThrowsAsync<ArgumentException>(() => _service.CorrectPlateAsync(id, new string('A', 21), "Ana Soto"));
+        Assert.Equal("ABCD12", (await _service.GetByIdAsync(id))!.LicensePlate);
+
+        // Un pesaje ya cerrado de la otra patente no estorba.
+        Assert.Equal("JKLM11", (await _service.CorrectPlateAsync(id, "JKLM11", "Ana Soto")).LicensePlate);
+    }
+
+    [Fact]
+    public void La_nota_no_pasa_de_500_y_conserva_lo_mas_nuevo()
+    {
+        var notes = PlateCorrection.AppendNote(new string('x', 490), "AAAA11", "BBBB22", "Ana Soto", new DateTime(2026, 12, 16, 9, 5, 0));
+
+        Assert.Equal(500, notes.Length);
+        Assert.EndsWith(" [16-12 09:05] Patente corregida de AAAA11 a BBBB22 por Ana Soto.", notes);
+    }
+
+    [Fact]
+    public async Task La_anulacion_viaja_en_el_intercambio_entre_puestos()
+    {
+        await _db.InitializeAsync();
+        await _db.SetStationCodeAsync("P01");
+        var newId = await AddAsync("P01-1", WeighingStatus.WeighingIn, DateTime.Now);
+        var knownId = await AddAsync("P01-2", WeighingStatus.WeighingIn, DateTime.Now, plate: "WXYZ98");
+
+        var other = new DatabaseService(Path.Combine(_dir, "otro.db"));
+        await other.InitializeAsync();
+        await other.SetStationCodeAsync("P02");
+        var otherService = new LocalWeighingDataService(other);
+        var exchange = new WeighingExchangeService(_db);
+        var import = new WeighingExchangeService(other);
+
+        // El otro puesto recibe primero P01-2 abierto, y después los dos ya anulados.
+        var first = Path.Combine(_dir, "1.zip");
+        await exchange.ExportSelectedAsync(first, [knownId]);
+        Assert.True((await import.ImportAsync(first)).Success);
+        await _service.CancelAsync(newId, "Pesaje duplicado", "Ana Soto");
+        await _service.CancelAsync(knownId, "Problema con la báscula", "Luis Rojas");
+        var second = Path.Combine(_dir, "2.zip");
+        await exchange.ExportSelectedAsync(second, [newId, knownId]);
+        var result = await import.ImportAsync(second);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Empty(result.Conflicts);
+        foreach (var ticket in new[] { "P01-1", "P01-2" })
+        {
+            var sent = (await _service.GetByTicketNumberAsync(ticket))!;
+            var received = (await otherService.GetByTicketNumberAsync(ticket))!;
+            Assert.Equal(WeighingStatus.Cancelled, received.Status);
+            Assert.Equal(sent.CancelReason, received.CancelReason);
+            Assert.Equal(sent.CancelledBy, received.CancelledBy);
+            Assert.Equal(sent.CancelledAt, received.CancelledAt);
+        }
+
+        // Repetir la importación no cambia nada.
+        Assert.Equal(2, (await import.ImportAsync(second)).Unchanged);
     }
 
     [Fact]

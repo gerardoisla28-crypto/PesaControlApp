@@ -173,7 +173,8 @@ public partial class WeighingViewModel : ObservableObject
     private int _stableWeightTimeoutSeconds = DefaultStableWeightTimeoutSeconds;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(RegisterWeighingCommand), nameof(OpenInPlantCommand), nameof(CancelWeighingCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RegisterWeighingCommand), nameof(OpenInPlantCommand), nameof(CancelWeighingCommand),
+        nameof(RemoveFromPlantCommand), nameof(CorrectPlateCommand))]
     private bool _isWaitingForStableWeight;
 
     private bool CanRegisterWeight() => !IsWaitingForStableWeight;
