@@ -345,7 +345,7 @@
                             <Border Background="{StaticResource AccentBlueBrush}" Style="{StaticResource LegendDot}" />
                             <TextBlock Text="Pesando salida" Style="{StaticResource LegendText}" />
                             <Border Background="{StaticResource AccentRedBrush}" Style="{StaticResource LegendDot}" />
-                            <TextBlock Text="Cancelado" Style="{StaticResource LegendText}" Margin="0" />
+                            <TextBlock Text="Anulado" Style="{StaticResource LegendText}" Margin="0" />
                         </WrapPanel>
                         <lvc:PieChart Series="{Binding StatusSeries}"
                                       MinHeight="120"

@@ -25,8 +25,9 @@ public class ExcelExportService
             ws.Cell(1, 11).Value = "Peso Neto (kg)";
             ws.Cell(1, 12).Value = "Estado";
             ws.Cell(1, 13).Value = "Tipo de pesaje";
+            ws.Cell(1, 14).Value = "Anulación";
 
-            var headerRange = ws.Range(1, 1, 1, 13);
+            var headerRange = ws.Range(1, 1, 1, 14);
             headerRange.Style.Font.Bold = true;
             headerRange.Style.Fill.BackgroundColor = XLColor.FromArgb(0x1E3A5F);
             headerRange.Style.Font.FontColor = XLColor.White;
@@ -52,12 +53,13 @@ public class ExcelExportService
                     WeighingStatus.WeighingIn => "Pesando entrada",
                     WeighingStatus.WeighingOut => "Pesando salida",
                     WeighingStatus.Completed => "Completado",
-                    WeighingStatus.Cancelled => "Cancelado",
+                    WeighingStatus.Cancelled => "Anulado",
                     _ => r.Status.ToString()
                 };
                 ws.Cell(row, 13).Value = r.WeighingTypeText;
+                ws.Cell(row, 14).Value = r.CancellationText;
 
-                var dataRange = ws.Range(row, 1, row, 13);
+                var dataRange = ws.Range(row, 1, row, 14);
                 dataRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
                 dataRange.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
 

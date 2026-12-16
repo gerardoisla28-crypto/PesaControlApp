@@ -82,6 +82,32 @@ public class LocalWeighingDataService : IWeighingDataService
         await ctx.SaveChangesAsync();
     }
 
+    // Se relee de la base en vez de guardar la copia de la pantalla: si el pesaje ya se cerró, no se pisa.
+    public async Task<WeighingRecord> CancelAsync(int recordId, string reason, string cancelledBy)
+    {
+        var text = reason?.Trim() ?? "";
+        if (text.Length == 0)
+            throw new ArgumentException("Indique el motivo de la anulación.", nameof(reason));
+        var user = cancelledBy?.Trim() ?? "";
+
+        using var ctx = _db.CreateContext();
+        var record = await ctx.WeighingRecords
+            .Include(w => w.Product)
+            .Include(w => w.Company)
+            .FirstOrDefaultAsync(w => w.Id == recordId)
+            ?? throw new InvalidOperationException("No se encontró el pesaje que se quiere anular.");
+        if (record.Status is WeighingStatus.Completed or WeighingStatus.Cancelled)
+            throw new InvalidOperationException($"El pesaje {record.TicketNumber} ya está "
+                + (record.Status == WeighingStatus.Completed ? "completado." : "anulado."));
+
+        record.Status = WeighingStatus.Cancelled;
+        record.CancelReason = text.Length <= CancelReasons.MaxLength ? text : text[..CancelReasons.MaxLength];
+        record.CancelledBy = user.Length <= 100 ? user : user[..100];
+        record.CancelledAt = DateTime.Now;
+        await ctx.SaveChangesAsync();
+        return record;
+    }
+
     public async Task<WeighingRecord?> GetByIdAsync(int id)
     {
         using var ctx = _db.CreateContext();

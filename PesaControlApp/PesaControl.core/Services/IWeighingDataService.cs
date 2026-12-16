@@ -9,6 +9,11 @@ public interface IWeighingDataService
     Task UpdateAsync(WeighingRecord record);
     /// <summary>Guarda solo la lista de fotos de entrada o de salida de un pesaje.</summary>
     Task SetPhotosAsync(int recordId, bool exit, string? photos);
+    /// <summary>
+    /// Anula un pesaje abierto: conserva el ticket y guarda motivo, usuario y fecha. Falla si falta el motivo
+    /// o si el pesaje ya se completó o anuló.
+    /// </summary>
+    Task<WeighingRecord> CancelAsync(int recordId, string reason, string cancelledBy);
     Task<WeighingRecord?> GetByIdAsync(int id);
     Task<WeighingRecord?> GetByTicketNumberAsync(string ticketNumber);
     Task<WeighingRecord?> GetActiveByPlateAsync(string plate);

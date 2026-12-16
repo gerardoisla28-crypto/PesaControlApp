@@ -76,6 +76,11 @@ public class ExchangeWeighing
     public string DriverName { get; set; } = "";
     public string Notes { get; set; } = "";
 
+    // Anulación; ausente en pesajes vigentes y en paquetes de versiones anteriores.
+    public string? CancelReason { get; set; }
+    public string? CancelledBy { get; set; }
+    public DateTime? CancelledAt { get; set; }
+
     // Control por eje (D.S. MOP 158); ausente en paquetes de versiones anteriores.
     public string? MopCode { get; set; }
     public string? AxleGroups { get; set; }

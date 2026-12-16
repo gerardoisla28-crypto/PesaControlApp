@@ -104,6 +104,19 @@ public class WeighingRecord : System.ComponentModel.INotifyPropertyChanged
     public bool IsExitWeightManual { get; set; }
     public string Notes { get; set; } = "";
 
+    // Anulación: por qué, quién y cuándo. Null en los pesajes vigentes y en los anulados antes de pedir motivo.
+    public string? CancelReason { get; set; }
+    public string? CancelledBy { get; set; }
+    public DateTime? CancelledAt { get; set; }
+
+    /// <summary>Renglón de la anulación para el detalle y el ticket; vacío si el pesaje está vigente.</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string CancellationText => Status != WeighingStatus.Cancelled ? ""
+        : (string.IsNullOrWhiteSpace(CancelReason) ? "Sin motivo registrado" : CancelReason)
+          + (string.IsNullOrWhiteSpace(CancelledBy) ? "" : $" · {CancelledBy}")
+          + (CancelledAt is { } at ? $" · {at:dd/MM/yyyy HH:mm}" : "");
+
     // Control de peso por eje (D.S. MOP 158): rodado elegido al pesar, máximo legal calculado entonces
     // y kilos sobre ese máximo (null si no se controló; 0 si estaba dentro de la norma).
     public string? MopCode { get; set; }

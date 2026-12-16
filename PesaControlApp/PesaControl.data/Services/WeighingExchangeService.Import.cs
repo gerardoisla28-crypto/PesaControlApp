@@ -256,6 +256,9 @@ public partial class WeighingExchangeService
             OperatorName = i.OperatorName,
             DriverName = i.DriverName,
             Notes = i.Notes,
+            CancelReason = i.CancelReason,
+            CancelledBy = i.CancelledBy,
+            CancelledAt = i.CancelledAt,
             MopCode = i.MopCode,
             AxleGroups = i.AxleGroups,
             LegalMaxKg = i.LegalMaxKg,
@@ -378,6 +381,20 @@ public partial class WeighingExchangeService
         // Estado: una anulación prevalece; si no, el más avanzado
         var status = MergeStatus(local.Status, i.Status);
         if (status != local.Status) { local.Status = status; changed = true; }
+
+        // Motivo, usuario y fecha viajan juntos: si este puesto ya tiene su motivo, se conserva el local.
+        if (status == WeighingStatus.Cancelled)
+        {
+            if (string.IsNullOrEmpty(local.CancelReason) && !string.IsNullOrEmpty(i.CancelReason))
+            {
+                local.CancelReason = i.CancelReason; local.CancelledBy = i.CancelledBy; local.CancelledAt = i.CancelledAt;
+                changed = true;
+            }
+            else if (!string.IsNullOrEmpty(i.CancelReason) && local.CancelReason != i.CancelReason)
+            {
+                Conflict(result, local.TicketNumber, "Motivo de anulación", local.CancelReason ?? "", i.CancelReason);
+            }
+        }
 
         return changed;
     }

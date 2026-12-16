@@ -47,6 +47,8 @@ public abstract class AppDbContext : DbContext
             entity.Property(e => e.OperatorName).HasMaxLength(100);
             entity.Property(e => e.DriverName).HasMaxLength(100);
             entity.Property(e => e.Notes).HasMaxLength(500);
+            entity.Property(e => e.CancelReason).HasMaxLength(CancelReasons.MaxLength);
+            entity.Property(e => e.CancelledBy).HasMaxLength(100);
             entity.Property(e => e.PhotoPath).HasMaxLength(500);
             entity.Property(e => e.PhotoPathExit).HasMaxLength(500);
             entity.Property(e => e.EntryScaleName).HasMaxLength(100);

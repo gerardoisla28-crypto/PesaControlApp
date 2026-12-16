@@ -36,6 +36,13 @@
             <TextBlock Text="{Binding TicketInfo}" Style="{StaticResource SectionTitle}" FontSize="18" />
             <TextBlock Text="{Binding StatusText}" FontSize="13" FontWeight="SemiBold"
                        Foreground="{Binding StatusColor}" Margin="0,-5,0,10" />
+            <Border Style="{StaticResource DetailField}" Margin="0,0,0,10"
+                    Visibility="{Binding IsCancelled, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <TextBlock Text="Motivo de la anulación" Style="{StaticResource DetailLabel}" Margin="0,2,0,1" />
+                    <TextBlock Text="{Binding CancellationDetail}" Style="{StaticResource DetailValue}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">

@@ -344,7 +344,7 @@ public partial class ReportesViewModel : ObservableObject
                 WeighingStatus.Completed => "Completado",
                 WeighingStatus.WeighingIn => "Pesando entrada",
                 WeighingStatus.WeighingOut => "Pesando salida",
-                WeighingStatus.Cancelled => "Cancelado",
+                WeighingStatus.Cancelled => "Anulado",
                 _ => kvp.Key.ToString()
             },
             Fill = new SolidColorPaint(colors.GetValueOrDefault(kvp.Key, SKColors.Gray)),
