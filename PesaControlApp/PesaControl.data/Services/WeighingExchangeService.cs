@@ -53,7 +53,9 @@ public partial class WeighingExchangeService
             package.Weighings.Add(ToExchange(record));
 
         package.Products = records.Where(r => r.Product != null)
-            .Select(r => r.Product!.Name).Distinct()
+            .Select(r => r.Product!.Name)
+            .Concat(records.SelectMany(r => r.ProductLineItems).Select(l => l.ProductName).Where(n => n.Length > 0))
+            .Distinct()
             .Select(name => new ExchangeProduct { Name = name }).ToList();
         package.Companies = records.Where(r => r.Company != null)
             .Select(r => r.Company!).DistinctBy(c => c.Id)
@@ -143,6 +145,9 @@ public partial class WeighingExchangeService
         MovementType = r.MovementType,
         ErpDocumentRef = r.ErpDocumentRef,
         ProductName = r.Product?.Name,
+        ProductLines = r.HasProductLines
+            ? r.ProductLineItems.Select(l => new ExchangeProductLine { ProductName = l.ProductName, Kg = l.Kg }).ToList()
+            : null,
         CompanyRut = r.Company?.RUT,
         CompanyName = r.Company?.Name
     };

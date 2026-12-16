@@ -40,7 +40,7 @@ public class ExcelExportService
                 ws.Cell(row, 2).Value = r.WeighInTime.ToString("dd/MM/yyyy HH:mm");
                 ws.Cell(row, 3).Value = r.WeighOutTime?.ToString("dd/MM/yyyy HH:mm") ?? "";
                 ws.Cell(row, 4).Value = r.LicensePlate;
-                ws.Cell(row, 5).Value = r.Product?.Name ?? "";
+                ws.Cell(row, 5).Value = r.ProductText;
                 ws.Cell(row, 6).Value = r.Company?.Name ?? "";
                 ws.Cell(row, 7).Value = r.OperatorName;
                 ws.Cell(row, 8).Value = r.DriverName;

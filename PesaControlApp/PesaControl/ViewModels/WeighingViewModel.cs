@@ -295,6 +295,7 @@ public partial class WeighingViewModel : ObservableObject
                 EntryWeightText = WeightFormat.FormatKg(scale.CurrentWeight, scale.WeightDecimals);
 
             if (scale.Name == CurrentPassScaleName) UpdateMopCheck();
+            if (IsMixedLoadActive && IsWeighingIn && scale.Name == ExitScaleName) UpdateProductLinesPreview();
 
             if (!_exitCaptured && scale.Name == ExitScaleName)
                 ExitWeightText = WeightFormat.FormatKg(scale.CurrentWeight, scale.WeightDecimals);
@@ -408,6 +409,7 @@ public partial class WeighingViewModel : ObservableObject
         SelectedProduct = Products.FirstOrDefault(p => p.Id == value.ProductId);
         SelectedCompany = Companies.FirstOrDefault(c => c.Id == value.CompanyId);
         _currentRecord = value.Status == WeighingStatus.WeighingIn ? value : null;
+        LoadProductLines(value);
         IsWeighingIn = value.Status == WeighingStatus.WeighingIn;
         EntryWeightText = WeightFormat.FormatKg(value.GrossWeight, value.WeightDecimals);
         if (value.TareWeight > 0)
@@ -523,6 +525,8 @@ public partial class WeighingViewModel : ObservableObject
             StatusMessage = $"Báscula {EntryScaleName} no disponible";
             return;
         }
+        if (!CheckProductLinesBeforeWeighing())
+            return;
 
         var stableWeight = await WaitForStableWeightAsync(scale);
         if (stableWeight is null)
@@ -557,6 +561,11 @@ public partial class WeighingViewModel : ObservableObject
             MovementType = MovementType,
             ErpDocumentRef = ShowErpDocument ? NormalizedErpRef() : null
         };
+        if (!ApplyProductLines(_currentRecord, netKg: null))
+        {
+            _currentRecord = null;
+            return;
+        }
         ApplyMopCheck(_currentRecord);
 
         try
@@ -616,11 +625,18 @@ public partial class WeighingViewModel : ObservableObject
                 StatusMessage = $"Báscula {ExitScaleName} no disponible";
                 return;
             }
+            if (!CheckProductLinesBeforeWeighing())
+                return;
 
             var stableWeight = await WaitForStableWeightAsync(scale);
             if (stableWeight is null)
                 return;
             var tareWeight = stableWeight.Value;
+
+            // Carga mixta: el último producto se lleva el resto del neto. Si no cuadra, no se guarda nada.
+            record.WeightDecimals = Math.Max(record.WeightDecimals, scale.WeightDecimals);
+            if (!ApplyProductLines(record, Math.Abs(record.GrossWeight - tareWeight)))
+                return;
 
             if (Math.Abs(record.GrossWeight - tareWeight) < 0.001m)
             {
@@ -708,6 +724,7 @@ public partial class WeighingViewModel : ObservableObject
         SelectedRecord = null;
         _exitCaptured = false;
         SelectedRodado = null;
+        ClearProductLines();
 
         var entryScale = _scaleManager.GetByName(EntryScaleName);
         var exitScale = _scaleManager.GetByName(ExitScaleName);

@@ -121,6 +121,45 @@ public class WeighingRecord : System.ComponentModel.INotifyPropertyChanged
     /// <summary>Documento del ERP contra el que se registra el peso: orden de compra en recepción, pedido o entrega en despacho.</summary>
     public string? ErpDocumentRef { get; set; }
 
+    /// <summary>
+    /// Carga mixta (módulo «Varios productos por pesaje»): las líneas en JSON, ver <see cref="ProductLines"/>.
+    /// Null en un pesaje de un solo producto. <see cref="ProductId"/> guarda el producto de la 1ª línea.
+    /// </summary>
+    public string? ProductLinesJson { get; set; }
+
+    /// <summary>Líneas de la carga mixta (vacía si el pesaje tiene un solo producto).</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<WeighingProductLine> ProductLineItems => ProductLines.Parse(ProductLinesJson);
+
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasProductLines => !string.IsNullOrEmpty(ProductLinesJson);
+
+    /// <summary>Producto para listas, ticket y exportaciones: el nombre, o el detalle de la carga mixta.</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string ProductText => HasProductLines ? ProductLines.Summary(ProductLineItems, WeightDecimals) : Product?.Name ?? "";
+
+    /// <summary>
+    /// Productos de las líneas de la carga mixta por Id, con su código ERP. No se guarda: lo llena la cola
+    /// de envío al ERP antes de enviar.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Dictionary<int, Product>? LineProducts { get; set; }
+
+    /// <summary>
+    /// Kilos por producto: las líneas de la carga mixta, o el neto completo para el producto único.
+    /// Lo usan los reportes para sumar por producto.
+    /// </summary>
+    public IEnumerable<(int? ProductId, string ProductName, decimal Kg)> ProductBreakdown()
+    {
+        if (HasProductLines)
+            return ProductLineItems.Select(l => (l.ProductId, l.ProductName, l.Kg));
+        return Product is null && ProductId is null ? [] : [(ProductId, Product?.Name ?? "", NetWeight)];
+    }
+
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsOverweight => OverweightKg > 0;

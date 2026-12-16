@@ -378,10 +378,11 @@
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <GridViewColumn Header="Producto" Width="120">
+                            <GridViewColumn Header="Producto" Width="160">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Product.Name, FallbackValue='—', TargetNullValue='—'}"
+                                        <TextBlock Text="{Binding ProductText, FallbackValue='—', TargetNullValue='—'}"
+                                                   ToolTip="{Binding ProductText}"
                                                    Style="{StaticResource CellText}" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>

@@ -123,6 +123,8 @@ public partial class WeighingViewModel
             StatusMessage = $"Báscula {EntryScaleName} no disponible";
             return;
         }
+        if (!CheckProductLinesBeforeWeighing())
+            return;
 
         var stableWeight = await WaitForStableWeightAsync(scale);
         if (stableWeight is null)
@@ -151,6 +153,8 @@ public partial class WeighingViewModel
             DispatchGuide = NormalizedGuide(),
             MovementType = MovementType.None
         };
+        if (!ApplyProductLines(record, weight))
+            return;
         ApplyMopCheck(record);
 
         try

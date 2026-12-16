@@ -362,6 +362,9 @@ public class DatabaseService
     // ── Módulo SAP ──────────────────────────────────────────
 
     public const string SapLicenseKey = "license_sap";
+
+    /// <summary>Clave de activación del módulo «Varios productos por pesaje».</summary>
+    public const string MultiProductLicenseKey = "license_productos";
     private const string SapPrefix = "sap_";
 
     public async Task<SapSettings> GetSapSettingsAsync()

@@ -8,9 +8,15 @@ public static class PaidModules
     /// <summary>Integración con SAP (Business One y S/4HANA).</summary>
     public const string Sap = "sap";
 
+    /// <summary>Varios productos por pesaje (carga mixta).</summary>
+    public const string MultiProduct = "productos";
+
+    public static readonly string[] All = [Sap, MultiProduct];
+
     public static string DisplayName(string module) => module switch
     {
         Sap => "Integración SAP",
+        MultiProduct => "Varios productos por pesaje",
         _ => module
     };
 }

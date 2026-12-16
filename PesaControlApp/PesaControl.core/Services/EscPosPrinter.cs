@@ -126,7 +126,7 @@ public class EscPosPrinter : ITicketPrinter
         sb.AppendLine($"País:      {record.PlateCountry}");
         sb.AppendLine($"Operador:  {record.OperatorName}");
         sb.AppendLine($"Conductor: {record.DriverName}");
-        sb.AppendLine($"Producto:  {record.Product?.Name ?? "-"}");
+        sb.AppendLine($"Producto:  {(record.HasProductLines ? "carga mixta (ver detalle)" : record.Product?.Name ?? "-")}");
         sb.AppendLine($"Empresa:   {record.Company?.Name ?? "-"}");
         foreach (var line in PesaControl.Core.Models.MopCalculator.CertificateHeaderLines(record, template?.ScaleNumber, template?.ScaleLocation))
             sb.AppendLine(line);
@@ -146,6 +146,8 @@ public class EscPosPrinter : ITicketPrinter
             : $"Neto:         {record.NetWeightText,10} kg");
         sb.Append("\x1B\x45\x00");
         foreach (var line in PesaControl.Core.Models.MopCalculator.TicketLines(record))
+            sb.AppendLine(line);
+        foreach (var line in PesaControl.Core.Models.ProductLines.TicketLines(record))
             sb.AppendLine(line);
         sb.AppendLine(new string('=', 32));
 

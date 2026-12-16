@@ -32,6 +32,8 @@ public partial class SettingsViewModel : ObservableObject, IUnsavedChanges
     public MopSettingsViewModel MopVM { get; }
     /// <summary>Pestaña SAP (módulo de pago). La asigna el panel principal, que comparte el módulo con Pesaje y Catálogos.</summary>
     [ObservableProperty] private SapSettingsViewModel? _sapVM;
+    /// <summary>Módulo «Varios productos por pesaje»: activación en su pestaña.</summary>
+    [ObservableProperty] private MultiProductModuleViewModel? _multiProductVM;
 
     public SettingsViewModel(DatabaseService db, ScaleManager? scaleManager = null, WeighingViewModel? weighingVm = null, ExportImportService? exportImport = null, User? currentUser = null)
     {

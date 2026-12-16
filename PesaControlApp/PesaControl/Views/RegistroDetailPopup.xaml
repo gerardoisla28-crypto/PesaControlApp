@@ -62,7 +62,7 @@
 
                     <TextBlock Text="Producto" Style="{StaticResource DetailLabel}" />
                     <Border Style="{StaticResource DetailField}">
-                        <TextBlock Text="{Binding ProductName}" Style="{StaticResource DetailValue}" />
+                        <TextBlock Text="{Binding ProductName}" Style="{StaticResource DetailValue}" TextWrapping="Wrap" />
                     </Border>
 
                     <TextBlock Text="Empresa" Style="{StaticResource DetailLabel}" />

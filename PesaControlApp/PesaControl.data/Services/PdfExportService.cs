@@ -94,7 +94,7 @@ public class PdfExportService
                 table.Cell().Element(DataCellStyle).Text(r.WeighInTime.ToString("dd/MM/yyyy HH:mm")).FontSize(8);
                 table.Cell().Element(DataCellStyle).Text(r.WeighOutTime?.ToString("dd/MM/yyyy HH:mm") ?? "-").FontSize(8);
                 table.Cell().Element(DataCellStyle).Text(r.LicensePlate).FontSize(8);
-                table.Cell().Element(DataCellStyle).Text(r.Product?.Name ?? "-").FontSize(8);
+                table.Cell().Element(DataCellStyle).Text(r.ProductText is { Length: > 0 } product ? product : "-").FontSize(8);
                 table.Cell().Element(DataCellStyle).Text(r.Company?.Name ?? "-").FontSize(8);
                 table.Cell().Element(DataCellStyle).Text(r.OperatorName).FontSize(8);
                 table.Cell().Element(DataCellStyle).Text(r.DriverName).FontSize(8);

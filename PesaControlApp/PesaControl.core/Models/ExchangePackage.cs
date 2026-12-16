@@ -87,10 +87,19 @@ public class ExchangeWeighing
     public MovementType MovementType { get; set; }
     public string? ErpDocumentRef { get; set; }
 
+    // Carga mixta (módulo «Varios productos por pesaje»): productos por nombre con sus kilos; null si hay uno solo.
+    public List<ExchangeProductLine>? ProductLines { get; set; }
+
     // Referencias por datos, no por Id
     public string? ProductName { get; set; }
     public string? CompanyRut { get; set; }
     public string? CompanyName { get; set; }
+}
+
+public class ExchangeProductLine
+{
+    public string ProductName { get; set; } = "";
+    public decimal Kg { get; set; }
 }
 
 public class ExchangeExportResult

@@ -3,10 +3,10 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using PesaControl.Core.Licensing;
 
-// Herramienta del fabricante para las claves de activación de los módulos de pago (por ahora, SAP).
+// Herramienta del fabricante para las claves de activación de los módulos de pago (SAP y varios productos por pesaje).
 //
 //   keygen                       crea el par de claves (una sola vez) y escribe la pública en el código
-//   emitir --modulo sap --equipo XXXX-XXXX-XXXX-XXXX --cliente "Nombre" [--vence 2027-12-31]
+//   emitir --modulo sap|productos --equipo XXXX-XXXX-XXXX-XXXX --cliente "Nombre" [--vence 2027-12-31]
 //   verificar <clave>            muestra para quién y qué es una clave
 //
 // La clave privada vive en la carpeta de licencias (por defecto %USERPROFILE%\PesaControl-Licencias, o --dir).
@@ -39,7 +39,7 @@ int Usage()
     Console.WriteLine("""
         Uso:
           keygen [--dir carpeta]
-          emitir --modulo sap --equipo XXXX-XXXX-XXXX-XXXX --cliente "Nombre" [--vence AAAA-MM-DD] [--dir carpeta]
+          emitir --modulo sap|productos --equipo XXXX-XXXX-XXXX-XXXX --cliente "Nombre" [--vence AAAA-MM-DD] [--dir carpeta]
           verificar <clave> [--dir carpeta]
         """);
     return 2;
@@ -79,10 +79,12 @@ int KeyGen()
 int Issue()
 {
     var module = Required("modulo").ToLowerInvariant();
+    if (!PaidModules.All.Contains(module))
+        throw new ArgumentException($"Módulo desconocido \"{module}\". Use uno de: {string.Join(", ", PaidModules.All)}.");
     var machine = MachineIdentity.Normalize(Required("equipo"));
     var customer = Required("cliente").Trim();
     if (!Regex.IsMatch(machine, "^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$"))
-        throw new ArgumentException("El código de equipo debe tener 16 caracteres (lo muestra Configuración › SAP en el equipo del cliente).");
+        throw new ArgumentException("El código de equipo debe tener 16 caracteres (lo muestra la pestaña del módulo en Configuración, en el equipo del cliente).");
     DateOnly? expires = options.TryGetValue("vence", out var v)
         ? DateOnly.ParseExact(v, "yyyy-MM-dd", CultureInfo.InvariantCulture)
         : null;

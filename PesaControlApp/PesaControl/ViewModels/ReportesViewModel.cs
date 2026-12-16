@@ -146,7 +146,7 @@ public partial class ReportesViewModel : ObservableObject
         var filtered = _allRecords.Where(r => r.WeighingType != WeighingType.Test);
 
         if (FilterProduct != null && FilterProduct.Id != 0)
-            filtered = filtered.Where(r => r.ProductId == FilterProduct.Id);
+            filtered = filtered.Where(r => r.ProductId == FilterProduct.Id || r.ProductLineItems.Any(l => l.ProductId == FilterProduct.Id));
 
         if (FilterCompany != null && FilterCompany.Id != 0)
             filtered = filtered.Where(r => r.CompanyId == FilterCompany.Id);
@@ -280,20 +280,27 @@ public partial class ReportesViewModel : ObservableObject
         ];
     }
 
-    private static ISeries[] BuildBarSeries(List<WeighingRecord> completed, bool isProduct, SKColor startColor, SKColor endColor)
+    /// <summary>
+    /// Los 10 productos o empresas con más kilos. Por producto, una carga mixta suma los kilos de cada línea
+    /// a su producto (no el neto completo al primero).
+    /// </summary>
+    private static List<(string Name, double TotalKg)> TopTotals(List<WeighingRecord> completed, bool isProduct)
     {
-        var grouped = completed
-            .Where(r => isProduct ? r.Product != null : r.Company != null);
+        var pairs = isProduct
+            ? completed.SelectMany(r => r.ProductBreakdown()).Where(x => x.ProductName.Length > 0).Select(x => (x.ProductName, Kg: (double)x.Kg))
+            : completed.Where(r => r.Company != null).Select(r => (ProductName: r.Company!.Name, Kg: (double)r.NetWeight));
 
-        var byKey = isProduct
-            ? grouped.GroupBy(r => r.Product!.Name)
-            : grouped.GroupBy(r => r.Company!.Name);
-
-        var items = byKey
-            .Select(g => new { Name = g.Key, TotalKg = g.Sum(r => (double)r.NetWeight) })
+        return pairs
+            .GroupBy(x => x.ProductName)
+            .Select(g => (Name: g.Key, TotalKg: g.Sum(x => x.Kg)))
             .OrderByDescending(x => x.TotalKg)
             .Take(10)
             .ToList();
+    }
+
+    private static ISeries[] BuildBarSeries(List<WeighingRecord> completed, bool isProduct, SKColor startColor, SKColor endColor)
+    {
+        var items = TopTotals(completed, isProduct);
 
         var values = items.Select(x => x.TotalKg).ToList();
 
@@ -356,17 +363,7 @@ public partial class ReportesViewModel : ObservableObject
 
     private static string[] BuildLabels(List<WeighingRecord> completed, bool isProduct)
     {
-        var grouped = completed
-            .Where(r => isProduct ? r.Product != null : r.Company != null);
-
-        var byKey = isProduct
-            ? grouped.GroupBy(r => r.Product!.Name)
-            : grouped.GroupBy(r => r.Company!.Name);
-
-        return byKey
-            .Select(g => new { Name = g.Key, TotalKg = g.Sum(r => (double)r.NetWeight) })
-            .OrderByDescending(x => x.TotalKg)
-            .Take(10)
+        return TopTotals(completed, isProduct)
             .Select(x => x.Name.Length > 20 ? x.Name[..20] + ".." : x.Name)
             .ToArray();
     }
@@ -441,7 +438,7 @@ public partial class ReportesViewModel : ObservableObject
         var filtered = _allRecords.Where(r => r.WeighingType != WeighingType.Test);
 
         if (FilterProduct != null && FilterProduct.Id != 0)
-            filtered = filtered.Where(r => r.ProductId == FilterProduct.Id);
+            filtered = filtered.Where(r => r.ProductId == FilterProduct.Id || r.ProductLineItems.Any(l => l.ProductId == FilterProduct.Id));
 
         if (FilterCompany != null && FilterCompany.Id != 0)
             filtered = filtered.Where(r => r.CompanyId == FilterCompany.Id);

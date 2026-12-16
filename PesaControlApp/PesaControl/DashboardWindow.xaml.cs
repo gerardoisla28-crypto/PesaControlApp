@@ -38,11 +38,16 @@ public partial class DashboardWindow : Window
         try { await sap.LoadAsync(); }
         catch (Exception ex) { AppLog.Error(SapModuleViewModel.AlertArea, "No se pudo leer la configuración de SAP", ex); }
 
-        return new DashboardWindow(currentUser, dbService, scaleManager, sysConfigs, modules, sap);
+        // Módulo «Varios productos por pesaje» (de pago): sin clave, un producto por pesaje.
+        var multiProduct = new MultiProductModuleViewModel(dbService);
+        try { await multiProduct.LoadAsync(); }
+        catch (Exception ex) { AppLog.Error("Licencias", "No se pudo leer la clave del módulo de varios productos", ex); }
+
+        return new DashboardWindow(currentUser, dbService, scaleManager, sysConfigs, modules, sap, multiProduct);
     }
 
     private DashboardWindow(User currentUser, DatabaseService dbService, ScaleManager scaleManager, List<SystemConfig> sysConfigs,
-        ModulesViewModel modules, SapModuleViewModel sap)
+        ModulesViewModel modules, SapModuleViewModel sap, MultiProductModuleViewModel multiProduct)
     {
         InitializeComponent();
 
@@ -71,9 +76,11 @@ public partial class DashboardWindow : Window
         weighingVm.AccessAutomation = _accessAutomation;
         weighingVm.Modules = modules;
         weighingVm.Sap = sap;
+        weighingVm.MultiProduct = multiProduct;
         var settingsVm = new SettingsViewModel(dbService, _scaleManager, weighingVm, exportImport, currentUser)
         {
-            SapVM = new SapSettingsViewModel(sap)
+            SapVM = new SapSettingsViewModel(sap),
+            MultiProductVM = multiProduct
         };
         var catalogsVm = new CatalogsViewModel(dbService) { Sap = sap };
 

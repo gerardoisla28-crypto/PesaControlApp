@@ -111,6 +111,16 @@ public class ErpOutboxService
             .Take(batchSize)
             .ToListAsync(ct);
 
+        // Carga mixta: los productos de cada línea, con su código ERP del momento del envío.
+        var lineIds = due.Select(e => e.WeighingRecord).OfType<WeighingRecord>()
+            .SelectMany(r => r.ProductLineItems).Select(l => l.ProductId).OfType<int>().Distinct().ToList();
+        if (lineIds.Count > 0)
+        {
+            var products = await context.Products.AsNoTracking().Where(p => lineIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+            foreach (var r in due.Select(e => e.WeighingRecord).OfType<WeighingRecord>().Where(r => r.HasProductLines))
+                r.LineProducts = products;
+        }
+
         foreach (var export in due)
         {
             ct.ThrowIfCancellationRequested();

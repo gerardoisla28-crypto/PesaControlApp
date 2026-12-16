@@ -64,6 +64,7 @@ public abstract class AppDbContext : DbContext
             entity.Property(e => e.WeighingType).HasConversion<string>().HasMaxLength(12).HasDefaultValue(WeighingType.Reception);
             entity.Property(e => e.IsSinglePass).HasDefaultValue(false);
             entity.Property(e => e.ErpDocumentRef).HasMaxLength(30);
+            entity.Property(e => e.ProductLinesJson).HasMaxLength(2000);
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(20);
             entity.HasOne(e => e.Product).WithMany().HasForeignKey(e => e.ProductId).OnDelete(DeleteBehavior.SetNull);
             entity.HasOne(e => e.Company).WithMany().HasForeignKey(e => e.CompanyId).OnDelete(DeleteBehavior.SetNull);

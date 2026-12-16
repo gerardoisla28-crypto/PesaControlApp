@@ -42,7 +42,10 @@ public partial class RegistroDetailPopup : Window
         TicketInfo = $"Ticket: {record.TicketNumber} · {record.WeighingTypeText}";
         TicketNumber = record.TicketNumber;
         LicensePlate = record.LicensePlate;
-        ProductName = record.Product?.Name ?? "-";
+        // Carga mixta: un producto por renglón con sus kilos.
+        ProductName = record.HasProductLines
+            ? string.Join(Environment.NewLine, record.ProductLineItems.Select(l => $"{l.ProductName}: {WeightFormat.FormatKg(l.Kg, record.WeightDecimals)}"))
+            : record.Product?.Name ?? "-";
         CompanyName = record.Company?.Name ?? "-";
         OperatorName = string.IsNullOrWhiteSpace(record.OperatorName) ? "-" : record.OperatorName;
         DriverName = string.IsNullOrWhiteSpace(record.DriverName) ? "-" : record.DriverName;

@@ -738,6 +738,40 @@
             <TabItem Header="SAP">
                 <ui:SapSettingsView DataContext="{Binding SapVM}" />
             </TabItem>
+
+            <!-- TAB: Varios productos (módulo de pago; índice 9) -->
+            <TabItem Header="Varios productos">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding MultiProductVM}">
+                    <StackPanel Margin="0,8,15,0">
+                        <Border Style="{StaticResource CardPanel}">
+                            <StackPanel>
+                                <TextBlock Text="Varios productos por pesaje" Style="{StaticResource SectionTitle}" />
+                                <TextBlock TextWrapping="Wrap" Margin="0,0,0,10" Foreground="{StaticResource TextSecondaryBrush}"
+                                           Text="Módulo opcional que se contrata aparte. Permite registrar camiones con carga mixta (por ejemplo 10.000 kg de arena y el resto de ripio): en Pesaje aparece la casilla «Carga mixta» y se escriben los kilos de cada producto; el último se lleva el resto del neto. El detalle sale en el ticket, en Registros, en los reportes y en el envío a SAP. Sin activar, cada pesaje lleva un solo producto." />
+
+                                <TextBlock Text="{Binding LicenseText}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                                <Label Content="Código de este equipo" Style="{StaticResource FormLabel}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <TextBox Text="{Binding MachineCode, Mode=OneWay}" IsReadOnly="True" Width="220"
+                                             FontFamily="Consolas" FontSize="15" />
+                                    <Button Content="Copiar" Command="{Binding CopyMachineCodeCommand}" Style="{StaticResource SmallButton}"
+                                            Margin="8,0,0,0" ToolTip="Envíe este código a su proveedor para recibir la clave de activación" />
+                                </StackPanel>
+
+                                <Label Content="Clave de activación" Style="{StaticResource FormLabel}" />
+                                <TextBox Text="{Binding ActivationKey, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="False"
+                                         MinHeight="48" MaxWidth="640" HorizontalAlignment="Stretch" FontFamily="Consolas" FontSize="12"
+                                         ToolTip="Pegue aquí la clave que le envió su proveedor (empieza con PC1.)" />
+                                <WrapPanel Margin="0,8,0,0">
+                                    <Button Content="Activar" Command="{Binding ActivateCommand}" Style="{StaticResource SuccessButton}" />
+                                </WrapPanel>
+                                <TextBlock Text="{Binding ActivationMessage}" Style="{StaticResource StatusMessage}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
 
     </Grid>

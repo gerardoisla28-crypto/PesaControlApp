@@ -367,7 +367,18 @@
                                 <ComboBox ItemsSource="{Binding Products}"
                                           SelectedItem="{Binding SelectedProduct}"
                                           DisplayMemberPath="Name"
-                                          MaxDropDownHeight="200" />
+                                          MaxDropDownHeight="200"
+                                          Visibility="{Binding ShowSingleProduct, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                <Border Background="{StaticResource SurfaceDarkBrush}" CornerRadius="3"
+                                        BorderBrush="{StaticResource SurfaceLightBrush}" BorderThickness="1"
+                                        Padding="8,5" MinHeight="26"
+                                        Visibility="{Binding IsMixedLoadActive, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBlock Text="Carga mixta: ver productos abajo" FontStyle="Italic"
+                                               Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                </Border>
+                                <CheckBox Content="Carga mixta (varios productos)" IsChecked="{Binding IsMixedLoad}" Margin="0,6,0,0"
+                                          ToolTip="El camión lleva más de un producto, p. ej. 10.000 kg de arena y el resto de ripio"
+                                          Visibility="{Binding IsMultiProductAvailable, Converter={StaticResource BoolToVisibilityConverter}}" />
                             </StackPanel>
 
                             <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,10,0">
@@ -402,6 +413,57 @@
                         </Grid>
                         <TextBlock Text="* Obligatorio para registrar la pesada. Si la patente tiene un pesaje abierto, la pesada que registre será la 2ª. El operador es el usuario con sesión iniciada." FontSize="11"
                                    Foreground="{StaticResource TextMutedBrush}" Margin="1,8,0,0" />
+
+                        <!-- Carga mixta (módulo de pago «Varios productos por pesaje»): solo con el módulo activado y la casilla marcada -->
+                        <Border Margin="0,10,0,0" Padding="10,8" CornerRadius="6"
+                                Background="{StaticResource SurfaceDarkBrush}"
+                                BorderBrush="{StaticResource SurfaceLightBrush}" BorderThickness="1"
+                                Visibility="{Binding IsMixedLoadActive, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <StackPanel>
+                                <TextBlock Text="Productos de la carga" Style="{StaticResource FieldLabel}" />
+                                <ItemsControl ItemsSource="{Binding ProductLineEntries}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="24" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="170" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Number}" FontWeight="Bold" VerticalAlignment="Center"
+                                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                                <ComboBox Grid.Column="1"
+                                                          ItemsSource="{Binding DataContext.Products, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                          SelectedItem="{Binding Product}"
+                                                          DisplayMemberPath="Name" MaxDropDownHeight="200" Margin="0,0,8,0" />
+                                                <Grid Grid.Column="2">
+                                                    <TextBox Text="{Binding KgText, UpdateSourceTrigger=PropertyChanged}" MaxLength="12"
+                                                             FontFamily="Consolas" FontSize="15" HorizontalContentAlignment="Right"
+                                                             ToolTip="Kilos de este producto"
+                                                             Visibility="{Binding IsRemainder, Converter={StaticResource InverseBoolToVis}}" />
+                                                    <TextBlock Text="{Binding RemainderText}" FontStyle="Italic" TextWrapping="Wrap"
+                                                               VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}"
+                                                               ToolTip="El último producto se lleva lo que falta para completar el neto medido por la báscula"
+                                                               Visibility="{Binding IsRemainder, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                </Grid>
+                                                <TextBlock Grid.Column="2" Text="kg" Margin="0,0,-22,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                           Visibility="{Binding IsRemainder, Converter={StaticResource InverseBoolToVis}}" />
+                                                <Button Grid.Column="3" Content="✕" Margin="28,0,0,0" Padding="8,2"
+                                                        Style="{StaticResource SmallButton}"
+                                                        Command="{Binding DataContext.RemoveProductLineCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip="Quitar este producto" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Content="+ Agregar producto" Command="{Binding AddProductLineCommand}"
+                                        Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Margin="0,2,0,0" />
+                                <TextBlock Text="{Binding ProductLinesHint}" FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{StaticResource TextMutedBrush}" Margin="1,6,0,0" />
+                            </StackPanel>
+                        </Border>
 
                         <!-- Integración SAP (módulo de pago): solo con el módulo activado y el envío encendido -->
                         <!-- Recepción o despacho lo da el tipo de pesaje; servicio y prueba no van a SAP -->

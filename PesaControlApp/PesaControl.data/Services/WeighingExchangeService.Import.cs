@@ -39,17 +39,20 @@ public partial class WeighingExchangeService
                 var productId = string.IsNullOrWhiteSpace(incoming.ProductName)
                     ? (int?)null
                     : products.GetValueOrDefault(ExchangeKeys.NormalizeName(incoming.ProductName));
+                var linesJson = LocalProductLines(incoming, products);
 
                 if (existing.TryGetValue(incoming.TicketNumber, out var local))
                 {
-                    if (Merge(local, incoming, companyId, productId, zip, result))
+                    if (Merge(local, incoming, companyId, productId, linesJson, zip, result))
                         result.Updated++;
                     else
                         result.Unchanged++;
                 }
                 else
                 {
-                    ctx.WeighingRecords.Add(CreateRecord(incoming, companyId, productId, zip, result));
+                    var created = CreateRecord(incoming, companyId, productId, zip, result);
+                    created.ProductLinesJson = linesJson;
+                    ctx.WeighingRecords.Add(created);
                     result.Inserted++;
                 }
             }
@@ -267,7 +270,17 @@ public partial class WeighingExchangeService
 
     // Une las dos mitades de un ticket. Un dato vacío se completa con el del archivo; si ambos lados tienen
     // el mismo dato con valores distintos, se conserva el local y se informa el conflicto. Devuelve si cambió algo.
-    private static bool Merge(WeighingRecord local, ExchangeWeighing i, int? companyId, int? productId, ZipArchive zip, ExchangeImportResult result)
+    // Carga mixta del archivo con los Id de producto de este puesto (se emparejan por nombre).
+    private static string? LocalProductLines(ExchangeWeighing i, Dictionary<string, int> products)
+        => i.ProductLines is not { Count: > 0 } lines ? null
+            : ProductLines.Serialize(lines.Select(l => new WeighingProductLine
+            {
+                ProductId = products.TryGetValue(ExchangeKeys.NormalizeName(l.ProductName), out var id) ? id : null,
+                ProductName = l.ProductName,
+                Kg = l.Kg
+            }).ToList());
+
+    private static bool Merge(WeighingRecord local, ExchangeWeighing i, int? companyId, int? productId, string? linesJson, ZipArchive zip, ExchangeImportResult result)
     {
         var changed = false;
 
@@ -293,6 +306,14 @@ public partial class WeighingExchangeService
         Text("Notas", local.Notes, i.Notes, v => local.Notes = v);
         Reference("Empresa", local.CompanyId, companyId, v => local.CompanyId = v);
         Reference("Producto", local.ProductId, productId, v => local.ProductId = v);
+        if (linesJson is not null && local.ProductLinesJson != linesJson)
+        {
+            if (string.IsNullOrEmpty(local.ProductLinesJson)) { local.ProductLinesJson = linesJson; changed = true; }
+            // La versión con la 2ª pesada trae los kilos finales; la de la 1ª pesada, solo lo declarado.
+            else if (local.Status != WeighingStatus.Completed && i.Status == WeighingStatus.Completed) { local.ProductLinesJson = linesJson; changed = true; }
+            else if (local.Status == WeighingStatus.Completed && i.Status == WeighingStatus.Completed) Conflict(result, local.TicketNumber, "Productos de la carga", ProductLines.Summary(local.ProductLineItems, local.WeightDecimals),
+                ProductLines.Summary(ProductLines.Parse(linesJson), local.WeightDecimals));
+        }
 
         // Entrada: se toma completa si la local está vacía
         var localEntryEmpty = local.GrossWeight == 0 && string.IsNullOrEmpty(local.EntryScaleName);

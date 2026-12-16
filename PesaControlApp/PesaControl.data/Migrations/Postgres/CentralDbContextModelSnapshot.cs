@@ -737,6 +737,10 @@ namespace PesaControl.Data.Migrations.Postgres
                     b.Property<int?>("ProductId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("ProductLinesJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
                     b.Property<string>("StationCode")
                         .IsRequired()
                         .HasMaxLength(4)

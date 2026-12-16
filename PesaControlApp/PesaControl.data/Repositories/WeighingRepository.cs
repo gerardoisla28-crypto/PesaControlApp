@@ -90,7 +90,12 @@ public class WeighingRepository : Repository<WeighingRecord>, IWeighingRepositor
             query = query.Where(w => w.Status == status.Value);
 
         if (productId.HasValue)
-            query = query.Where(w => w.ProductId == productId.Value);
+        {
+            // También las cargas mixtas que llevan el producto en alguna línea (JSON {"p":Id,...}).
+            var token = $"\"p\":{productId.Value},";
+            query = query.Where(w => w.ProductId == productId.Value
+                                     || (w.ProductLinesJson != null && w.ProductLinesJson.Contains(token)));
+        }
 
         if (companyId.HasValue)
             query = query.Where(w => w.CompanyId == companyId.Value);

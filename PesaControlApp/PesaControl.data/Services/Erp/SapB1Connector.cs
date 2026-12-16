@@ -68,44 +68,57 @@ public sealed class SapB1Connector : IErpConnector
         if (existing["value"] is JsonArray { Count: > 0 } found)
             return ErpSendResult.Ok($"{docName} N° {found[0]?["DocNum"]} (ya existía)");
 
-        var quantity = _settings.ToSapQuantity(record.NetWeight);
-        if (quantity <= 0) return ErpSendResult.Review("El peso neto es cero.");
+        var lines = ErpLines.For(record);
+        if (_settings.ToSapQuantity(record.NetWeight) <= 0 || lines.Any(l => _settings.ToSapQuantity(l.Kg) <= 0))
+            return ErpSendResult.Review("El peso neto es cero.");
+        var mixed = lines.Count > 1;
 
-        var itemCode = record.Product?.ErpCode?.Trim();
         var body = new JsonObject
         {
             ["DocDate"] = (record.WeighOutTime ?? record.WeighInTime).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             ["NumAtCard"] = ticket,
-            ["Comments"] = BuildComments(record)
+            ["Comments"] = BuildComments(record, mixed ? lines : null)
         };
 
-        JsonObject line;
+        var documentLines = new JsonArray();
         var reference = record.ErpDocumentRef?.Trim();
         if (!string.IsNullOrEmpty(reference))
         {
-            var (baseDoc, error) = await FindBaseLineAsync(receipt, reference, itemCode, ct);
-            if (baseDoc is null) return ErpSendResult.Review(error!);
-            body["CardCode"] = baseDoc.Value.CardCode;
-            line = new JsonObject
+            // Contra la orden o el pedido: cada producto se registra en su línea abierta del documento.
+            string? cardCode = null;
+            foreach (var l in lines)
             {
-                ["BaseType"] = receipt ? PurchaseOrderObject : SalesOrderObject,
-                ["BaseEntry"] = baseDoc.Value.DocEntry,
-                ["BaseLine"] = baseDoc.Value.LineNum,
-                ["Quantity"] = quantity
-            };
+                if (mixed && l.ErpCode is null)
+                    return ErpSendResult.Review($"Falta el código SAP del producto \"{l.ProductName}\" (Catálogos): en una carga mixta cada producto lo necesita.");
+                var (baseDoc, error) = await FindBaseLineAsync(receipt, reference, l.ErpCode, ct);
+                if (baseDoc is null) return ErpSendResult.Review(error!);
+                cardCode = baseDoc.Value.CardCode;
+                documentLines.Add(new JsonObject
+                {
+                    ["BaseType"] = receipt ? PurchaseOrderObject : SalesOrderObject,
+                    ["BaseEntry"] = baseDoc.Value.DocEntry,
+                    ["BaseLine"] = baseDoc.Value.LineNum,
+                    ["Quantity"] = _settings.ToSapQuantity(l.Kg)
+                });
+            }
+            body["CardCode"] = cardCode;
         }
         else
         {
             var cardCode = record.Company?.ErpCode?.Trim();
             if (string.IsNullOrEmpty(cardCode))
                 return ErpSendResult.Review($"Falta el código SAP de la empresa \"{record.Company?.Name}\" (Catálogos) o el número de {(receipt ? "orden de compra" : "pedido")}.");
-            if (string.IsNullOrEmpty(itemCode))
-                return ErpSendResult.Review($"Falta el código SAP del producto \"{record.Product?.Name}\" (Catálogos).");
             body["CardCode"] = cardCode;
-            line = new JsonObject { ["ItemCode"] = itemCode, ["Quantity"] = quantity };
-            if (!string.IsNullOrWhiteSpace(_settings.WarehouseCode)) line["WarehouseCode"] = _settings.WarehouseCode.Trim();
+            foreach (var l in lines)
+            {
+                if (l.ErpCode is null)
+                    return ErpSendResult.Review($"Falta el código SAP del producto \"{l.ProductName}\" (Catálogos).");
+                var line = new JsonObject { ["ItemCode"] = l.ErpCode, ["Quantity"] = _settings.ToSapQuantity(l.Kg) };
+                if (!string.IsNullOrWhiteSpace(_settings.WarehouseCode)) line["WarehouseCode"] = _settings.WarehouseCode.Trim();
+                documentLines.Add(line);
+            }
         }
-        body["DocumentLines"] = new JsonArray(line);
+        body["DocumentLines"] = documentLines;
 
         var created = await PostAsync(entity, body, ct);
         return ErpSendResult.Ok($"{docName} N° {created["DocNum"]}");
@@ -145,12 +158,13 @@ public sealed class SapB1Connector : IErpConnector
         return ((doc["DocEntry"]!.GetValue<int>(), lineObj["LineNum"]!.GetValue<int>(), doc["CardCode"]!.GetValue<string>()), null);
     }
 
-    private static string BuildComments(WeighingRecord r)
+    private static string BuildComments(WeighingRecord r, IReadOnlyList<ErpLine>? mixedLines = null)
     {
         var parts = new List<string> { $"{AppBrand.Name} ticket {r.TicketNumber}" };
         if (!string.IsNullOrWhiteSpace(r.LicensePlate)) parts.Add($"patente {r.LicensePlate}");
         if (!string.IsNullOrWhiteSpace(r.DispatchGuide)) parts.Add($"guía {r.DispatchGuide}");
         parts.Add(string.Create(CultureInfo.InvariantCulture, $"bruto {r.GrossKg ?? 0m:0.###} kg, tara {r.TareKg ?? 0m:0.###} kg, neto {r.NetWeight:0.###} kg"));
+        if (mixedLines is not null) parts.Add("carga mixta: " + ErpLines.Describe(mixedLines));
         var text = string.Join(", ", parts);
         return text.Length > 254 ? text[..254] : text;
     }
