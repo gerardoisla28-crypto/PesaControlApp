@@ -12,6 +12,14 @@ public sealed class WeighingProductLine
     [JsonPropertyName("p")] public int? ProductId { get; set; }
     [JsonPropertyName("n")] public string ProductName { get; set; } = "";
     [JsonPropertyName("kg")] public decimal Kg { get; set; }
+
+    /// <summary>
+    /// Pesaje por etapas: lo que marcaba la báscula al pesar el camión después de cargar (o descargar) este
+    /// producto. Null = kilos declarados (escritos, p. ej. según la guía).
+    /// </summary>
+    [JsonPropertyName("w")] public decimal? ScaleKg { get; set; }
+
+    [JsonIgnore] public bool IsMeasured => ScaleKg is not null;
 }
 
 /// <summary>Resultado de repartir el neto entre las líneas: las líneas con sus kilos finales, o el motivo del error.</summary>
@@ -82,7 +90,7 @@ public static class ProductLines
             return new([], $"Los productos escritos suman {WeightFormat.FormatKg(declared, decimals)} y el neto es "
                            + $"{WeightFormat.FormatKg(netKg, decimals)}: no queda nada para {Name(lines[^1], lines.Count - 1)}. Corrija los kilos.");
 
-        var result = lines.Select(l => new WeighingProductLine { ProductId = l.ProductId, ProductName = l.ProductName, Kg = l.Kg }).ToList();
+        var result = lines.Select(l => new WeighingProductLine { ProductId = l.ProductId, ProductName = l.ProductName, Kg = l.Kg, ScaleKg = l.ScaleKg }).ToList();
         result[^1].Kg = rest;
         return new(result, null);
     }
@@ -91,18 +99,49 @@ public static class ProductLines
     public static string Summary(IReadOnlyList<WeighingProductLine> lines, int decimals)
         => string.Join(" + ", lines.Select(l => $"{l.ProductName} {WeightFormat.FormatKg(l.Kg, decimals)}"));
 
-    /// <summary>Detalle para el ticket de 32 columnas: un producto por línea con sus kilos alineados a la derecha.</summary>
+    /// <summary>
+    /// Kilos de una etapa: la diferencia entre lo que marcó la báscula ahora y en la pesada anterior
+    /// (la 1ª pesada o la etapa anterior). Sirve para carga (sube) y descarga (baja).
+    /// </summary>
+    public static decimal StageKg(decimal previousScaleKg, decimal currentScaleKg) => Math.Abs(currentScaleKg - previousScaleKg);
+
+    /// <summary>
+    /// Peso de báscula de referencia para pesar la etapa <paramref name="index"/>: la etapa anterior, o la 1ª pesada.
+    /// Null si alguna línea anterior se declaró a mano (las etapas se pesan en orden).
+    /// </summary>
+    public static decimal? StageReference(IReadOnlyList<WeighingProductLine> lines, int index, decimal firstPassKg)
+    {
+        for (var i = 0; i < index; i++)
+            if (!lines[i].IsMeasured) return null;
+        return index == 0 ? firstPassKg : lines[index - 1].ScaleKg;
+    }
+
+    /// <summary>
+    /// Detalle para el ticket de 32 columnas: un producto por línea con sus kilos alineados a la derecha, y de
+    /// dónde salen los kilos (pesados por etapas en la báscula o declarados). El último producto siempre es
+    /// el resto del neto medido.
+    /// </summary>
     public static IEnumerable<string> TicketLines(WeighingRecord record)
     {
         var lines = record.ProductLineItems;
         if (lines.Count == 0) yield break;
+        var others = lines.Take(lines.Count - 1).ToList();
+        var allMeasured = others.All(l => l.IsMeasured);
+        var noneMeasured = others.All(l => !l.IsMeasured);
+
         yield return "Detalle de la carga:";
-        foreach (var l in lines)
+        for (var i = 0; i < lines.Count; i++)
         {
+            var l = lines[i];
+            var mark = !allMeasured && !noneMeasured && i < lines.Count - 1 && !l.IsMeasured ? "*" : "";
             var kg = WeightFormat.Format(l.Kg, record.WeightDecimals) + " kg";
-            var name = l.ProductName.Length > 31 - kg.Length - 1 ? l.ProductName[..Math.Max(1, 31 - kg.Length - 1)] : l.ProductName;
+            var room = 31 - kg.Length - 1 - mark.Length;
+            var name = mark + (l.ProductName.Length > room ? l.ProductName[..Math.Max(1, room)] : l.ProductName);
             yield return " " + name.PadRight(31 - kg.Length) + kg;
         }
+        if (allMeasured) yield return "Pesado por etapas en bascula.";
+        else if (noneMeasured) yield return "Kilos declarados; el ultimo se ajusta al neto.";
+        else yield return "* Kilos declarados (no pesados).";
     }
 
     private static string Name(WeighingProductLine line, int index)

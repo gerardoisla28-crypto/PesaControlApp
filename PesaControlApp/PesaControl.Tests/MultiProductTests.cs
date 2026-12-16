@@ -66,13 +66,49 @@ public class MultiProductTests : IDisposable
         Assert.Contains("Ripio", record.ProductText);
         Assert.Equal([10000m, 5000m], record.ProductBreakdown().Select(b => b.Kg));
         var ticket = ProductLines.TicketLines(record).ToList();
-        Assert.Equal(3, ticket.Count);
-        Assert.All(ticket.Skip(1), l => Assert.Equal(32, l.Length));
+        Assert.Equal(4, ticket.Count);
+        Assert.All(ticket.Skip(1).Take(2), l => Assert.Equal(32, l.Length));
+        Assert.Contains("declarados", ticket[^1]);
 
         var single = new WeighingRecord { NetWeight = 8000, ProductId = 4, Product = new Product { Id = 4, Name = "Arena" } };
         Assert.Equal("Arena", single.ProductText);
         Assert.Empty(ProductLines.TicketLines(single));
         Assert.Equal(8000, single.ProductBreakdown().Single().Kg);
+    }
+
+    // ── Pesaje por etapas ────────────────────────────────────
+
+    [Fact]
+    public void Staged_weighing_measures_each_product_and_the_last_takes_the_final_pass()
+    {
+        // Despacho: entra vacío (tara 14.000), carga arena y se pesa (24.000), carga ripio y sale (29.500).
+        const decimal tare = 14000, afterSand = 24000, gross = 29500;
+        var lines = new List<WeighingProductLine> { Line(1, "Arena", 0), Line(2, "Ripio", 0) };
+
+        Assert.Equal(tare, ProductLines.StageReference(lines, 0, tare));
+        lines[0].Kg = ProductLines.StageKg(tare, afterSand);
+        lines[0].ScaleKg = afterSand;
+        Assert.Equal(afterSand, ProductLines.StageReference(lines, 1, tare));
+
+        var split = ProductLines.Distribute(lines, gross - tare, decimals: 0);
+        Assert.True(split.IsValid);
+        Assert.Equal(10000, split.Lines[0].Kg);
+        Assert.Equal(gross - afterSand, split.Lines[1].Kg);
+        Assert.True(split.Lines[0].IsMeasured);
+
+        var record = new WeighingRecord { NetWeight = gross - tare, ProductLinesJson = ProductLines.Serialize(split.Lines) };
+        Assert.Equal(afterSand, record.ProductLineItems[0].ScaleKg);
+        Assert.Contains("etapas", ProductLines.TicketLines(record).Last());
+    }
+
+    [Fact]
+    public void Unloading_stages_also_count_and_stages_go_in_order()
+    {
+        // Recepción: entra cargado (30.000) y descarga el 1er producto (21.000).
+        Assert.Equal(9000, ProductLines.StageKg(30000, 21000));
+
+        var lines = new List<WeighingProductLine> { Line(1, "Arena", 5000), Line(2, "Gravilla", 0), Line(3, "Ripio", 0) };
+        Assert.Null(ProductLines.StageReference(lines, 1, 30000)); // la 1ª se declaró a mano
     }
 
     // ── Base de datos: guardado y filtro por producto ────────

@@ -449,11 +449,35 @@
                                                 </Grid>
                                                 <TextBlock Grid.Column="2" Text="kg" Margin="0,0,-22,0" HorizontalAlignment="Right" VerticalAlignment="Center"
                                                            Visibility="{Binding IsRemainder, Converter={StaticResource InverseBoolToVis}}" />
-                                                <Button Grid.Column="3" Content="✕" Margin="28,0,0,0" Padding="8,2"
+                                                <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="28,0,0,0">
+                                                <TextBlock Text="{Binding SourceText}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                           Foreground="{StaticResource AccentGreenBrush}" Margin="0,0,6,0"
+                                                           ToolTip="Kilos tomados de la báscula (pesaje por etapas)" />
+                                                <Button Content="⚖ Pesar" Padding="8,2" Margin="0,0,6,0"
+                                                        Command="{Binding DataContext.WeighStageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip="Con el camión en la báscula después de cargar (o descargar) este producto: toma sus kilos de la báscula">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource SmallButton}">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <Style.Triggers>
+                                                                <MultiDataTrigger>
+                                                                    <MultiDataTrigger.Conditions>
+                                                                        <Condition Binding="{Binding IsRemainder}" Value="False" />
+                                                                        <Condition Binding="{Binding DataContext.IsWeighingIn, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
+                                                                    </MultiDataTrigger.Conditions>
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </MultiDataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                                <Button Content="✕" Padding="8,2"
                                                         Style="{StaticResource SmallButton}"
                                                         Command="{Binding DataContext.RemoveProductLineCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                         CommandParameter="{Binding}"
                                                         ToolTip="Quitar este producto" />
+                                                </StackPanel>
                                             </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>

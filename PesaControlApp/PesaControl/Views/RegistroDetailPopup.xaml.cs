@@ -44,7 +44,7 @@ public partial class RegistroDetailPopup : Window
         LicensePlate = record.LicensePlate;
         // Carga mixta: un producto por renglón con sus kilos.
         ProductName = record.HasProductLines
-            ? string.Join(Environment.NewLine, record.ProductLineItems.Select(l => $"{l.ProductName}: {WeightFormat.FormatKg(l.Kg, record.WeightDecimals)}"))
+            ? string.Join(Environment.NewLine, record.ProductLineItems.Select(l => $"{l.ProductName}: {WeightFormat.FormatKg(l.Kg, record.WeightDecimals)}{(l.IsMeasured ? " (pesado por etapa)" : "")}"))
             : record.Product?.Name ?? "-";
         CompanyName = record.Company?.Name ?? "-";
         OperatorName = string.IsNullOrWhiteSpace(record.OperatorName) ? "-" : record.OperatorName;

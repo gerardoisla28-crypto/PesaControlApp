@@ -4,6 +4,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PesaControl.Core.Models;
+using PesaControl.Core.Services;
 
 namespace PesaControl.UI.ViewModels;
 
@@ -16,6 +17,35 @@ public partial class ProductLineEntry : ObservableObject
     [ObservableProperty] private bool _isRemainder;
     [ObservableProperty] private string _remainderText = "Resto del neto";
     [ObservableProperty] private int _number;
+
+    /// <summary>Peso de báscula al pesar esta etapa; null = kilos declarados (escritos).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMeasured), nameof(SourceText))]
+    private decimal? _scaleKg;
+
+    public bool IsMeasured => ScaleKg is not null;
+
+    public string SourceText => IsMeasured ? "pesado" : "";
+
+    private bool _settingFromScale;
+
+    /// <summary>Kilos tomados de la báscula (pesaje por etapas).</summary>
+    public void SetMeasured(decimal scaleKg, decimal kg)
+    {
+        _settingFromScale = true;
+        try
+        {
+            ScaleKg = scaleKg;
+            KgText = kg.ToString("0.###", System.Globalization.CultureInfo.CurrentCulture);
+        }
+        finally { _settingFromScale = false; }
+    }
+
+    // Si el operador corrige a mano los kilos de una etapa pesada, pasan a ser declarados.
+    partial void OnKgTextChanged(string value)
+    {
+        if (!_settingFromScale) ScaleKg = null;
+    }
 }
 
 /// <summary>
@@ -142,6 +172,7 @@ public partial class WeighingViewModel
                           ?? new Product { Id = lines[i].ProductId ?? 0, Name = lines[i].ProductName };
             var isLast = i == lines.Count - 1;
             AddLine(product, isLast ? "" : lines[i].Kg.ToString("0.###", CultureInfo.CurrentCulture));
+            if (!isLast && lines[i].ScaleKg is { } w) ProductLineEntries[^1].SetMeasured(w, lines[i].Kg);
         }
         IsMixedLoad = true;
     }
@@ -172,7 +203,11 @@ public partial class WeighingViewModel
                 }
                 kg = parsed;
             }
-            lines.Add(new WeighingProductLine { ProductId = e.Product?.Id is > 0 ? e.Product.Id : null, ProductName = e.Product?.Name ?? "", Kg = kg });
+            lines.Add(new WeighingProductLine
+            {
+                ProductId = e.Product?.Id is > 0 ? e.Product.Id : null, ProductName = e.Product?.Name ?? "", Kg = kg,
+                ScaleKg = e.IsRemainder ? null : e.ScaleKg
+            });
         }
         error ??= ProductLines.Validate(lines);
         return lines;
@@ -241,7 +276,9 @@ public partial class WeighingViewModel
         if (ProductLineEntries.Count == 0) return;
         var last = ProductLineEntries[^1];
         var declared = ProductLineEntries.Take(ProductLineEntries.Count - 1).Sum(e => ParseKg(e.KgText) ?? 0m);
-        ProductLinesHint = $"Escriba los kilos de cada producto; el último se lleva el resto del neto. Escrito: {WeightFormat.FormatKg(declared, 0)}.";
+        ProductLinesHint = IsWeighingIn
+            ? $"Pese cada producto con ⚖ al cargarlo (o descargarlo), o escriba los kilos de la guía. El último se lleva el resto del neto. Suma: {WeightFormat.FormatKg(declared, 0)}."
+            : $"Escriba los kilos de la guía, o péselos con ⚖ por etapas después de la 1ª pesada. El último se lleva el resto del neto. Suma: {WeightFormat.FormatKg(declared, 0)}.";
 
         decimal? estimatedNet = null;
         if (IsWeighingIn && _currentRecord is not null && _scaleManager.GetByName(ExitScaleName) is { IsConnected: true } scale)
@@ -251,4 +288,81 @@ public partial class WeighingViewModel
             ? $"Resto ≈ {WeightFormat.FormatKg(net - declared, 0)} (con el peso actual)"
             : "Resto del neto (se calcula al pesar)";
     }
+
+    // ── Pesaje por etapas ────────────────────────────────────
+
+    /// <summary>
+    /// Toma de la báscula el peso de un producto: el camión vuelve a la báscula después de cargar (o descargar)
+    /// ese producto y los kilos son la diferencia con la pesada anterior. Se guarda al tiro en el pesaje abierto,
+    /// así el camión puede salir a cargar el siguiente producto mientras se atienden otros.
+    /// </summary>
+    [RelayCommand]
+    private async Task WeighStageAsync(ProductLineEntry? entry)
+    {
+        if (entry is null || IsWaitingForStableWeight) return;
+        if (!IsWeighingIn || _currentRecord is null)
+        {
+            ShowWarning("Primero registre la 1ª pesada del camión; después pese cada producto con ⚖ al cargarlo.");
+            return;
+        }
+        if (entry.IsRemainder)
+        {
+            ShowWarning("El último producto se pesa con «Registrar 2ª pesada»: se lleva el resto del neto.");
+            return;
+        }
+
+        var index = ProductLineEntries.IndexOf(entry);
+        var current = ReadLinesForStages();
+        if (ProductLines.StageReference(current, index, _currentRecord.GrossWeight) is not { } reference)
+        {
+            ShowWarning("Las etapas se pesan en orden: pese primero los productos anteriores (o escriba los kilos de todos a mano).");
+            return;
+        }
+
+        var scale = _scaleManager.GetByName(ExitScaleName);
+        if (scale == null || !scale.IsConnected)
+        {
+            StatusMessage = $"Báscula {ExitScaleName} no disponible";
+            return;
+        }
+
+        var stable = await WaitForStableWeightAsync(scale);
+        if (stable is null) return;
+
+        var kg = ProductLines.StageKg(reference, stable.Value);
+        if (kg <= 0)
+        {
+            ShowWarning($"No se registró la etapa: la báscula marca lo mismo que en la pesada anterior ({WeightFormat.FormatKg(reference, scale.WeightDecimals)}). ¿Se cargó {entry.Product?.Name ?? "el producto"}?");
+            return;
+        }
+
+        entry.SetMeasured(stable.Value, kg);
+        // Las etapas siguientes quedan sin pesar: dependían de esta.
+        foreach (var later in ProductLineEntries.Skip(index + 1).Where(e => e.IsMeasured && !e.IsRemainder).ToList())
+            later.KgText = "";
+
+        try
+        {
+            _currentRecord.ProductLinesJson = ProductLines.Serialize(ReadLinesForStages());
+            _currentRecord.ProductId = ProductLineEntries[0].Product?.Id is > 0 ? ProductLineEntries[0].Product!.Id : _currentRecord.ProductId;
+            await _dataService.UpdateAsync(_currentRecord);
+            StatusMessage = $"Etapa {index + 1}: {entry.Product?.Name ?? "producto"} {WeightFormat.FormatKg(kg, scale.WeightDecimals)} (báscula {WeightFormat.FormatKg(stable.Value, scale.WeightDecimals)}). Guardado en {_currentRecord.TicketNumber}.";
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Base de datos", "No se pudo guardar la etapa de la carga mixta", ex);
+            ShowWarning($"La etapa se tomó pero no se guardó: {ex.Message}");
+        }
+        UpdateProductLinesPreview();
+    }
+
+    /// <summary>Las filas como líneas, sin validar (para guardar etapas a medio camino).</summary>
+    private List<WeighingProductLine> ReadLinesForStages()
+        => ProductLineEntries.Select(e => new WeighingProductLine
+        {
+            ProductId = e.Product?.Id is > 0 ? e.Product.Id : null,
+            ProductName = e.Product?.Name ?? "",
+            Kg = e.IsRemainder ? 0 : ParseKg(e.KgText) ?? 0,
+            ScaleKg = e.IsRemainder ? null : e.ScaleKg
+        }).ToList();
 }
