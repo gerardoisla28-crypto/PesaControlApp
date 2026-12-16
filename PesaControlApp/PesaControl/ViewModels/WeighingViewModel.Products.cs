@@ -47,7 +47,7 @@ public partial class WeighingViewModel
         OnPropertyChanged(nameof(ShowSingleProduct));
     });
 
-    /// <summary>El módulo está activado en este equipo: se ofrece la casilla «Carga mixta».</summary>
+    /// <summary>Módulo con clave y habilitado por el SuperAdmin: se ofrece la casilla «Carga mixta».</summary>
     public bool IsMultiProductAvailable => MultiProduct?.IsActive == true;
 
     /// <summary>Casilla «Carga mixta (varios productos)».</summary>

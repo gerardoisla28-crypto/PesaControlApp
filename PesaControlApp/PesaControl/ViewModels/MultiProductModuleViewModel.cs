@@ -7,8 +7,9 @@ using PesaControl.Data.Data;
 namespace PesaControl.UI.ViewModels;
 
 /// <summary>
-/// Módulo «Varios productos por pesaje» (de pago): con clave válida, Pesaje permite cargas mixtas
-/// (varias líneas de producto con sus kilos). Sin clave, cada pesaje lleva un solo producto como siempre.
+/// Módulo «Varios productos por pesaje» (de pago): con clave válida y habilitado por el SuperAdmin
+/// (Configuración, que solo ve el SuperAdmin), Pesaje permite cargas mixtas. Si no, cada pesaje lleva
+/// un solo producto como siempre y la opción no aparece en Pesaje.
 /// Una instancia la comparten Pesaje y la pestaña Configuración › Varios productos.
 /// </summary>
 public partial class MultiProductModuleViewModel : ObservableObject
@@ -27,11 +28,39 @@ public partial class MultiProductModuleViewModel : ObservableObject
     public string MachineCode { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsActive), nameof(LicenseText))]
+    [NotifyPropertyChangedFor(nameof(IsActive), nameof(LicenseText), nameof(IsLicensed))]
     private LicenseCheck _license = new(LicenseState.Missing, null);
 
-    /// <summary>Clave válida para este equipo: Pesaje muestra la opción de carga mixta.</summary>
-    public bool IsActive => License.IsValid;
+    public bool IsLicensed => License.IsValid;
+
+    /// <summary>Interruptor «Habilitar en Pesaje» (viene apagado; lo enciende el SuperAdmin).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsActive))]
+    private bool _isEnabled;
+
+    /// <summary>Clave válida y módulo habilitado: Pesaje muestra la opción de carga mixta.</summary>
+    public bool IsActive => License.IsValid && IsEnabled;
+
+    private bool _loading;
+
+    partial void OnIsEnabledChanged(bool value)
+    {
+        Changed?.Invoke(this, EventArgs.Empty);
+        if (!_loading) _ = SaveEnabledAsync(value);
+    }
+
+    private async Task SaveEnabledAsync(bool value)
+    {
+        try
+        {
+            await _db.SetSettingAsync(DatabaseService.MultiProductEnabledKey, value ? "1" : "0");
+            ActivationMessage = value ? "Habilitado: Pesaje muestra la casilla «Carga mixta»." : "Deshabilitado: Pesaje vuelve a un producto por pesaje.";
+        }
+        catch (Exception ex)
+        {
+            ActivationMessage = $"No se pudo guardar: {ex.Message}";
+        }
+    }
 
     public string LicenseText => License.Describe();
 
@@ -42,6 +71,9 @@ public partial class MultiProductModuleViewModel : ObservableObject
     {
         License = _verifier.Check(await _db.GetSettingAsync(DatabaseService.MultiProductLicenseKey), PaidModules.MultiProduct,
             MachineCode, DateOnly.FromDateTime(DateTime.Today));
+        _loading = true;
+        try { IsEnabled = await _db.GetSettingAsync(DatabaseService.MultiProductEnabledKey) == "1"; }
+        finally { _loading = false; }
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
