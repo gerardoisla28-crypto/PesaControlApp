@@ -15,7 +15,7 @@ public class WeighingStatusConverter : IValueConverter
                 WeighingStatus.WeighingIn => "Peso de entrada",
                 WeighingStatus.WeighingOut => "Peso de salida",
                 WeighingStatus.Completed => "Completado",
-                WeighingStatus.Cancelled => "Cancelado",
+                WeighingStatus.Cancelled => "Anulado",
                 _ => status.ToString()
             };
         }

@@ -269,7 +269,9 @@ public static class DemoDataSeeder
             record.TareWeight = 0;
             record.NetWeight = 0;
             record.ExitScaleName = null;
-            record.Notes = "Anulado: camión rechazado en el control de acceso";
+            record.CancelReason = "Camión rechazado en el control de acceso";
+            record.CancelledBy = record.OperatorName;
+            record.CancelledAt = record.WeighInTime.AddMinutes(10);
         }
 
         // Dos camiones dentro de la planta, esperando la pesada de salida.

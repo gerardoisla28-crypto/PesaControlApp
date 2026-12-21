@@ -28,6 +28,8 @@ public partial class RegistroDetailPopup : Window
     public string DispatchGuide { get; }
     public bool HasSapData { get; }
     public string SapDetail { get; }
+    public bool IsCancelled { get; }
+    public string CancellationDetail { get; }
     public string StatusText { get; }
     public Brush StatusColor { get; }
     public WeighingRecord Record { get; }
@@ -68,12 +70,15 @@ public partial class RegistroDetailPopup : Window
             _ => "Sin tipo de movimiento"
         }) + (string.IsNullOrWhiteSpace(record.ErpDocumentRef) ? "" : $" · documento {record.ErpDocumentRef}");
 
+        IsCancelled = record.Status == WeighingStatus.Cancelled;
+        CancellationDetail = record.CancellationText;
+
         StatusText = record.Status switch
         {
             WeighingStatus.WeighingIn => "Pesando entrada",
             WeighingStatus.WeighingOut => "Pesando salida",
             WeighingStatus.Completed => "Completado",
-            WeighingStatus.Cancelled => "Cancelado",
+            WeighingStatus.Cancelled => "Anulado",
             _ => record.Status.ToString()
         };
 

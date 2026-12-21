@@ -173,7 +173,8 @@ public partial class WeighingViewModel : ObservableObject
     private int _stableWeightTimeoutSeconds = DefaultStableWeightTimeoutSeconds;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(RegisterWeighingCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RegisterWeighingCommand), nameof(OpenInPlantCommand), nameof(CancelWeighingCommand),
+        nameof(RemoveFromPlantCommand), nameof(CorrectPlateCommand))]
     private bool _isWaitingForStableWeight;
 
     private bool CanRegisterWeight() => !IsWaitingForStableWeight;
@@ -689,23 +690,6 @@ public partial class WeighingViewModel : ObservableObject
         }
     }
 
-    // ── Cancel ─────────────────────────────────────────────
-
-    [RelayCommand]
-    private async Task CancelWeighingAsync()
-    {
-        if (_currentRecord != null)
-        {
-            _currentRecord.Status = WeighingStatus.Cancelled;
-            await _dataService.UpdateAsync(_currentRecord);
-            _currentRecord = null;
-            IsWeighingIn = false;
-            _exitCaptured = false;
-            StatusMessage = "Pesaje cancelado";
-            await LoadActiveWeighingsAsync();
-        }
-    }
-
     // ── Helpers ────────────────────────────────────────────
 
     [RelayCommand]
@@ -825,6 +809,7 @@ public partial class WeighingViewModel : ObservableObject
             ActiveWeighings.Clear();
             foreach (var w in records) ActiveWeighings.Add(w);
         });
+        await RefreshInPlantAsync();
     }
 
     private string? NormalizedGuide()

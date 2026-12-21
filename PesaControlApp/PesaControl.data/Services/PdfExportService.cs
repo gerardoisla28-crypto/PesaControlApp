@@ -111,7 +111,7 @@ public class PdfExportService
         WeighingStatus.WeighingIn => "Pesando entrada",
         WeighingStatus.WeighingOut => "Pesando salida",
         WeighingStatus.Completed => "Completado",
-        WeighingStatus.Cancelled => "Cancelado",
+        WeighingStatus.Cancelled => "Anulado",
         _ => status.ToString()
     };
 

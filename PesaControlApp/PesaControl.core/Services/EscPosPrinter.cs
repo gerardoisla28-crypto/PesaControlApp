@@ -110,6 +110,13 @@ public class EscPosPrinter : ITicketPrinter
             sb.AppendLine("*** PRUEBA - SIN VALOR ***");
             sb.Append("\x1B\x45\x00");
         }
+        if (record.Status == PesaControl.Core.Models.WeighingStatus.Cancelled)
+        {
+            sb.Append("\x1B\x45\x01");
+            sb.AppendLine("*** ANULADO - SIN VALOR ***");
+            sb.Append("\x1B\x45\x00");
+            sb.AppendLine(record.CancellationText);
+        }
 
         sb.Append("\x1B\x61\x00");
         sb.AppendLine($"Ticket:    {record.TicketNumber}");

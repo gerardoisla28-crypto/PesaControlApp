@@ -83,6 +83,11 @@ public class WindowsPrinter : ITicketPrinter
         sb.AppendLine(new string('=', 40));
         if (record.WeighingType == WeighingType.Test)
             sb.AppendLine("*** PRUEBA DE BÁSCULA - SIN VALOR ***");
+        if (record.Status == WeighingStatus.Cancelled)
+        {
+            sb.AppendLine("*** ANULADO - SIN VALOR ***");
+            sb.AppendLine(record.CancellationText);
+        }
         sb.AppendLine($"Ticket:    {record.TicketNumber}");
         sb.AppendLine($"Tipo:      {record.WeighingTypeText}");
         sb.AppendLine($"Fecha:     {record.WeighInTime:dd/MM/yyyy HH:mm}");

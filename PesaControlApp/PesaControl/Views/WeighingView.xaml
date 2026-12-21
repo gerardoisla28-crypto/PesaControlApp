@@ -101,6 +101,36 @@
             </Setter>
         </Style>
 
+        <!-- Camión en planta -->
+        <Style x:Key="InPlantTile" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="MinWidth" Value="230" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Card" Background="{StaticResource SurfaceMidBrush}"
+                                BorderBrush="{StaticResource SurfaceLightBrush}" BorderThickness="2"
+                                CornerRadius="6" Padding="12,8">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Card" Property="Opacity" Value="0.55" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Fila de la lista de pesajes del día -->
         <Style x:Key="DayItem" TargetType="ListBoxItem">
             <Setter Property="Padding" Value="0" />
@@ -584,6 +614,7 @@
                 <Grid Grid.Row="2">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
@@ -654,17 +685,17 @@
                                         Style="{StaticResource NeutralAction}"
                                         Margin="0,0,6,0" />
 
-                                <Button Grid.Column="1" Content="Cancelar pesaje"
+                                <Button Grid.Column="1" Content="Anular pesaje"
                                         Command="{Binding CancelWeighingCommand}"
                                         Margin="6,0,0,0">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource DangerButton}">
                                             <Setter Property="Padding" Value="10,8" />
-                                            <Setter Property="ToolTip" Value="Anula el pesaje abierto (con la 1ª pesada hecha)" />
+                                            <Setter Property="ToolTip" Value="Anula el pesaje abierto (con la 1ª pesada hecha). Pide el motivo." />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsWeighingIn}" Value="False">
                                                     <Setter Property="IsEnabled" Value="False" />
-                                                    <Setter Property="ToolTip" Value="No hay un pesaje abierto que cancelar" />
+                                                    <Setter Property="ToolTip" Value="No hay un pesaje abierto que anular" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -703,8 +734,76 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Camiones en planta: con la 1ª pesada hecha, de cualquier día. Al tocar uno se abre su 2ª pesada. -->
+                    <Border Grid.Row="1" Style="{StaticResource CardPanel}" Padding="14,12" Margin="0,0,0,8">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Camiones en planta" Style="{StaticResource SectionTitle}" Margin="0" />
+                                <Border Grid.Column="1" CornerRadius="10" Padding="10,2" VerticalAlignment="Center"
+                                        Background="{StaticResource SidebarItemSelectedBrush}">
+                                    <TextBlock Text="{Binding InPlant.Count}" FontWeight="Bold" FontSize="12" />
+                                </Border>
+                            </Grid>
+
+                            <TextBlock Text="No hay camiones esperando la 2ª pesada"
+                                       Foreground="{StaticResource TextMutedBrush}" Margin="0,4"
+                                       Visibility="{Binding InPlant.Count, Converter={StaticResource EmptyToVis}}" />
+
+                            <ItemsControl ItemsSource="{Binding InPlant}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,8,8">
+                                        <Button Command="{Binding DataContext.OpenInPlantCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}" Style="{StaticResource InPlantTile}"
+                                                ToolTip="Abrir la 2ª pesada de este camión">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Record.LicensePlate}" FontFamily="Consolas"
+                                                           FontSize="18" FontWeight="Bold" />
+                                                <TextBlock FontSize="12" Foreground="{StaticResource TextSecondaryBrush}">
+                                                    <Run Text="{Binding Record.WeighingTypeText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding EntryText, Mode=OneWay}" />
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding ElapsedText}" FontSize="14" FontWeight="SemiBold" Margin="0,2,0,0">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsLongStay}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource AccentOrangeBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Button>
+                                        <UniformGrid Rows="1" Margin="0,4,0,0">
+                                            <Button Content="Corregir patente" Style="{StaticResource SmallButton}" Margin="0,0,2,0"
+                                                    Command="{Binding DataContext.CorrectPlateCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip="Cambiar la patente de este pesaje; queda anotado" />
+                                            <Button Content="Sacar de planta" Style="{StaticResource SmallDangerButton}" Margin="2,0,0,0"
+                                                    Command="{Binding DataContext.RemoveFromPlantCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip="El camión se fue sin 2ª pesada: anula el pesaje y pide el motivo" />
+                                        </UniformGrid>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Pesajes del día -->
-                    <Border Grid.Row="1" Style="{StaticResource DisplayPanel}" Padding="12">
+                    <Border Grid.Row="2" Style="{StaticResource DisplayPanel}" Padding="12">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*" />
