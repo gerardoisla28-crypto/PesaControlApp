@@ -112,6 +112,13 @@ public class WindowsPrinter : ITicketPrinter
             sb.AppendLine(line);
         foreach (var line in PesaControl.Core.Models.ProductLines.TicketLines(record))
             sb.AppendLine(line);
+        var observations = WeighingObservations.TicketLines(record, 40);
+        if (observations.Count > 0)
+        {
+            sb.AppendLine(new string('-', 40));
+            foreach (var line in observations)
+                sb.AppendLine(line);
+        }
         sb.AppendLine(new string('=', 40));
         sb.AppendLine(template?.Footer ?? "Gracias por su preferencia");
         return sb.ToString();

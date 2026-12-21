@@ -103,7 +103,13 @@ public partial class WeighingViewModel
         var open = await _dataService.GetActiveByPlateAsync(LicensePlate.Trim().ToUpper());
         if (open != null)
         {
+            // Al elegir el pesaje abierto se cargan sus datos: lo que el operador ya escribió
+            // para esta 2ª pesada (guía, observaciones) no se pierde.
+            var typedGuide = DispatchGuide;
+            var typedObservations = Observations;
             SelectedRecord = open;
+            if (!string.IsNullOrWhiteSpace(typedGuide)) DispatchGuide = typedGuide;
+            Observations = WeighingObservations.Merge(Observations, typedObservations);
             await CompleteWeighOutAsync();
             return;
         }
@@ -151,6 +157,7 @@ public partial class WeighingViewModel
             EntryScaleName = EntryScaleName,
             ExitScaleName = EntryScaleName,
             DispatchGuide = NormalizedGuide(),
+            Notes = WeighingObservations.Normalize(Observations) ?? "",
             MovementType = MovementType.None
         };
         if (!ApplyProductLines(record, weight))
