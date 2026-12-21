@@ -389,6 +389,8 @@ public partial class WeighingViewModel : ObservableObject
     [ObservableProperty] private string _licensePlate = "";
     /// <summary>Número de guía de despacho (opcional; lo pide el certificado MOP).</summary>
     [ObservableProperty] private string _dispatchGuide = "";
+    /// <summary>Observaciones del pesaje (opcional). Se guardan en Notes y se imprimen en el ticket.</summary>
+    [ObservableProperty] private string _observations = "";
     [ObservableProperty] private string _plateCountry = "CL";
     [ObservableProperty] private Product? _selectedProduct;
     [ObservableProperty] private Company? _selectedCompany;
@@ -401,6 +403,7 @@ public partial class WeighingViewModel : ObservableObject
         LicensePlate = value.LicensePlate;
         PlateCountry = value.PlateCountry;
         DispatchGuide = value.DispatchGuide ?? "";
+        Observations = value.Notes ?? "";
         SelectedWeighingType = value.WeighingType;
         if (value.WeighingType == WeighingType.Service) ServiceWithTare = !value.IsSinglePass;
         ErpDocumentRef = value.ErpDocumentRef ?? "";
@@ -557,6 +560,7 @@ public partial class WeighingViewModel : ObservableObject
             WeightDecimals = scale.WeightDecimals,
             EntryScaleName = EntryScaleName,
             DispatchGuide = NormalizedGuide(),
+            Notes = WeighingObservations.Normalize(Observations) ?? "",
             WeighingType = SelectedWeighingType,
             MovementType = MovementType,
             ErpDocumentRef = ShowErpDocument ? NormalizedErpRef() : null
@@ -653,6 +657,8 @@ public partial class WeighingViewModel : ObservableObject
             record.Status = WeighingStatus.Completed;
             // En despacho la guía suele conocerse a la salida: se completa si se escribió ahora.
             if (NormalizedGuide() is { } guide) record.DispatchGuide = guide;
+            // Lo escrito en la 2ª pesada se suma a lo de la 1ª, sin borrar lo ya guardado.
+            record.Notes = WeighingObservations.Merge(record.Notes, Observations);
             // El movimiento lo da el tipo con que se abrió; el documento SAP puede completarse ahora
             // (p. ej. el pedido se conoce al cargar).
             record.MovementType = WeighingTypes.Movement(record.WeighingType);
@@ -713,6 +719,7 @@ public partial class WeighingViewModel : ObservableObject
     {
         LicensePlate = "";
         DispatchGuide = "";
+        Observations = "";
         ErpDocumentRef = "";
         PlateCountry = "CL";
         OperatorName = _sessionOperatorName;

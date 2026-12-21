@@ -149,6 +149,13 @@ public class EscPosPrinter : ITicketPrinter
             sb.AppendLine(line);
         foreach (var line in PesaControl.Core.Models.ProductLines.TicketLines(record))
             sb.AppendLine(line);
+        var observations = PesaControl.Core.Models.WeighingObservations.TicketLines(record, 32);
+        if (observations.Count > 0)
+        {
+            sb.AppendLine(new string('-', 32));
+            foreach (var line in observations)
+                sb.AppendLine(line);
+        }
         sb.AppendLine(new string('=', 32));
 
         sb.Append("\x1B\x61\x01");

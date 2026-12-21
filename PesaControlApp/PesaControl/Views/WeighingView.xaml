@@ -322,6 +322,7 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="1.2*" />
@@ -409,6 +410,14 @@
                                           IsDropDownOpen="{Binding IsDriverDropdownOpen}"
                                           ToolTip="Escriba para buscar"
                                           MaxDropDownHeight="200" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,10,0,0">
+                                <TextBlock Text="Observaciones" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Observations, UpdateSourceTrigger=PropertyChanged}" MaxLength="500"
+                                         TextWrapping="Wrap" AcceptsReturn="False" MinHeight="44" MaxHeight="66"
+                                         VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                                         ToolTip="Opcional (máx. 500 caracteres). Se imprime en el ticket. En la 2ª pesada se puede completar." />
                             </StackPanel>
                         </Grid>
                         <TextBlock Text="* Obligatorio para registrar la pesada. Si la patente tiene un pesaje abierto, la pesada que registre será la 2ª. El operador es el usuario con sesión iniciada." FontSize="11"

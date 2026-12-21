@@ -54,7 +54,7 @@ public partial class RegistroDetailPopup : Window
         NetWeight = record.NetWeightText;
         EntryDate = record.WeighInTime.ToString("dd/MM/yyyy HH:mm");
         ExitDate = record.IsSinglePass ? "Pesada única" : record.WeighOutTime?.ToString("dd/MM/yyyy HH:mm") ?? "Pendiente";
-        Notes = string.IsNullOrWhiteSpace(record.Notes) ? "Sin notas" : record.Notes;
+        Notes = string.IsNullOrWhiteSpace(record.Notes) ? "Sin observaciones" : record.Notes;
         MopDetail = record.LegalMaxKg is { } legal
             ? $"{$"{record.MopCode} {record.AxleGroups}".Trim()} · máximo legal {MopCalculator.FormatKg(legal)} · "
               + (record.IsOverweight ? $"FUERA DE NORMA, excede {MopCalculator.FormatKg(record.OverweightKg!.Value)}" : "dentro de norma")
