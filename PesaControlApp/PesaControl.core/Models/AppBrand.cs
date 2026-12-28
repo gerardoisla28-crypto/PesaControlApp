@@ -12,7 +12,7 @@ public static class AppBrand
     public const string NameUpper = "WEIGHTRUCK";
     public const string Developer = "PM7 Group";
     public const string Tagline = "Sistema de pesaje de camiones";
-    public const string Version = "2.0.0";
+    public const string Version = "3.0.0";
 
     public static string DevelopedBy => $"Desarrollado por {Developer}";
     public static string VersionLabel => $"v{Version}";
