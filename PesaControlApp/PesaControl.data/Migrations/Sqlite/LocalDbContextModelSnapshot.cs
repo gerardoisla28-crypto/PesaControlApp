@@ -609,6 +609,10 @@ namespace PesaControl.Data.Migrations.Sqlite
                         .HasMaxLength(120)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("AxleGroupWeights")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("AxleGroups")
                         .HasMaxLength(60)
                         .HasColumnType("TEXT");

@@ -125,6 +125,13 @@ public class WeighingRecord : System.ComponentModel.INotifyPropertyChanged
     public decimal? OverweightKg { get; set; }
     /// <summary>Máximo permitido de cada conjunto al pesar, p. ej. "RS:7000 2RD:18000 3RD:25000".</summary>
     public string? AxleGroupLimits { get; set; }
+    /// <summary>Peso medido de cada conjunto, p. ej. "RS:6500 2RD:16900 3RD:20600"; null si solo se midió el total.</summary>
+    public string? AxleGroupWeights { get; set; }
+
+    /// <summary>Peso medido de cada conjunto con su máximo (vacía si no se midió por ejes).</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<AxleGroupCheck> AxleGroupChecks => MopCalculator.CheckGroups(AxleGroupWeights, AxleGroupLimits);
 
     /// <summary>Número de la guía de despacho del generador de carga (certificado MOP).</summary>
     public string? DispatchGuide { get; set; }
@@ -175,12 +182,12 @@ public class WeighingRecord : System.ComponentModel.INotifyPropertyChanged
 
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool IsOverweight => OverweightKg > 0;
+    public bool IsOverweight => OverweightKg > 0 || AxleGroupChecks.Any(g => g.ExcessKg > 0);
 
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     [System.Text.Json.Serialization.JsonIgnore]
     public string MopText => LegalMaxKg is null ? ""
-        : $"{MopCode} {AxleGroups}".Trim() + (IsOverweight ? $" · excede {MopCalculator.FormatKg(OverweightKg!.Value)}" : " · en norma");
+        : $"{MopCode} {AxleGroups}".Trim() + (IsOverweight ? $" · excede {MopCalculator.ExcessText(this)}" : " · en norma");
 
     // Última modificación en este puesto (hora local). La asigna el almacén local en cada guardado.
     public DateTime ModifiedAt { get; set; } = DateTime.Now;

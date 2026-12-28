@@ -66,7 +66,7 @@ public class ScaleManager : IDisposable
         foreach (var scale in _scales)
         {
             var port = scale.Config.PortName;
-            var usesSerialPort = scale.Config.ProtocolType is not (ProtocolType.ModbusTcp or ProtocolType.ModbusTcpCfg or ProtocolType.AsciiTcpCfg or ProtocolType.Simulator);
+            var usesSerialPort = scale.Config.ProtocolType is not (ProtocolType.ModbusTcp or ProtocolType.ModbusTcpCfg or ProtocolType.AsciiTcpCfg or ProtocolType.Simulator or ProtocolType.SimulatorAxles);
             if (usesSerialPort && !string.IsNullOrEmpty(port) && !usedPorts.Add(port))
             {
                 LogDebug($"WARN", $"Báscula '{scale.Name}' en {port} — puerto ya usado por otra báscula, se omite");
@@ -160,6 +160,7 @@ public class ScaleManager : IDisposable
             ProtocolType.Sensoc => new SensocProtocol(),
             ProtocolType.SensocarA12 => new SensocarA12Protocol(),
             ProtocolType.Simulator => new SimulatorProtocol(),
+            ProtocolType.SimulatorAxles => new AxleSimulatorProtocol(),
             ProtocolType.KronosModbus => new KronosModbusRtuProtocol(),
             _ => new SerialProtocol()
         };

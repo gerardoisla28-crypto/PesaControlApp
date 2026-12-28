@@ -5,12 +5,12 @@ using PesaControl.Core.Services;
 
 namespace PesaControl.UI.ViewModels;
 
-/// <summary>Sigla de un grupo de ejes con su máximo, para el esquema del rodado en Pesaje.</summary>
-public sealed record AxleChip(string Code, string LimitText, bool Known);
+/// <summary>Un grupo de ejes en el esquema del rodado: sigla, máximo, peso tomado y si es el que toca pesar.</summary>
+public sealed record AxleChip(string Code, string LimitText, bool Known, string MeasuredText, bool IsExceeded, bool IsNext);
 
 /// <summary>
-/// Control de peso por eje (D.S. MOP 158) en Pesaje. Con una báscula de plataforma completa solo se puede
-/// comparar el peso total con el máximo legal del rodado: el pesaje se guarda igual y queda marcado
+/// Control de peso (D.S. MOP 158) en Pesaje: compara el peso total con el máximo legal del rodado y, si se pesó
+/// por ejes (WeighingViewModel.Axles.cs), cada conjunto con el suyo. El pesaje se guarda igual y queda marcado
 /// "fuera de norma" con el exceso en kg (no se maquilla ni se bloquea).
 /// </summary>
 public partial class WeighingViewModel
@@ -53,19 +53,18 @@ public partial class WeighingViewModel
 
     private void UpdateMopLimit()
     {
-        AxleChips.Clear();
+        _axles = null;
         if (!IsMopEnabled || SelectedRodado is null)
         {
             _mopLimit = null;
             LegalMaxText = "";
             MopCheckText = "";
             IsMopOverweight = false;
+            RefreshAxles();
             return;
         }
 
         _mopLimit = MopCalculator.Evaluate(_mop, SelectedRodado.Groups);
-        foreach (var g in _mopLimit.Groups)
-            AxleChips.Add(new AxleChip(g.Code, g.Known ? MopCalculator.FormatKg(g.LimitKg) : "sin límite", g.Known));
 
         LegalMaxText = _mopLimit.LegalMaxKg < _mopLimit.SumOfGroupsKg
             ? $"Máximo legal {MopCalculator.FormatKg(_mopLimit.LegalMaxKg)} (tope de peso total)"
@@ -73,7 +72,7 @@ public partial class WeighingViewModel
         if (!_mopLimit.IsComplete)
             LegalMaxText += $" · falta el límite de {string.Join(", ", _mopLimit.UnknownCodes)} en Configuración › Ejes y MOP";
 
-        UpdateMopCheck();
+        RefreshAxles();
     }
 
     /// <summary>
@@ -87,16 +86,25 @@ public partial class WeighingViewModel
         var scale = _scaleManager.GetByName(CurrentPassScaleName);
         var gross = Math.Max(scale?.CurrentWeight ?? 0m, _currentRecord?.GrossWeight ?? 0m);
         var excess = _mopLimit.ExcessKg(gross);
-        IsMopOverweight = excess > 0;
+        var groupsOver = AxleChips.Select((c, i) => (c.IsExceeded, Text: $"{i + 1} ({c.Code})"))
+            .Where(x => x.IsExceeded).Select(x => x.Text).ToList();
+        IsMopOverweight = excess > 0 || groupsOver.Count > 0;
         MopCheckText = gross <= 0 ? ""
+            : groupsOver.Count > 0 ? $"FUERA DE NORMA: exceso en el conjunto {string.Join(", ", groupsOver)}"
+                + (excess > 0 ? $" y en el total ({MopCalculator.FormatKg(excess)})" : "")
             : excess > 0 ? $"FUERA DE NORMA: excede {MopCalculator.FormatKg(excess)}"
             : $"En norma: quedan {MopCalculator.FormatKg(_mopLimit.LegalMaxKg - gross)}";
     }
 
-    /// <summary>Anota en el pesaje el rodado y el resultado del control con el mayor peso registrado.</summary>
-    private void ApplyMopCheck(WeighingRecord record)
+    /// <summary>
+    /// Anota en el pesaje el rodado, los pesos por conjunto de esta pesada (null si no se midieron) y el resultado
+    /// del control con el mayor peso registrado.
+    /// </summary>
+    private void ApplyMopCheck(WeighingRecord record, string? axleWeights)
     {
-        if (_mopLimit is null || SelectedRodado is null)
+        // Con ejes ya medidos en la 1ª pesada se conserva el rodado con que se midieron.
+        var keepMeasured = axleWeights is null && !string.IsNullOrEmpty(record.AxleGroupWeights);
+        if (keepMeasured || _mopLimit is null || SelectedRodado is null)
         {
             // Si se eligió al entrar, se conserva y se vuelve a calcular con el peso de salida.
             if (record.LegalMaxKg is { } legal)
@@ -109,10 +117,11 @@ public partial class WeighingViewModel
         record.LegalMaxKg = _mopLimit.LegalMaxKg;
         record.OverweightKg = _mopLimit.ExcessKg(Math.Max(record.GrossWeight, record.TareWeight));
         record.AxleGroupLimits = MopCalculator.FormatGroupLimits(_mopLimit);
+        if (axleWeights is not null) record.AxleGroupWeights = axleWeights;
     }
 
     private string MopSuffix(WeighingRecord record)
         => record.IsOverweight
-            ? $" · FUERA DE NORMA: excede {MopCalculator.FormatKg(record.OverweightKg!.Value)} el máximo legal de {MopCalculator.FormatKg(record.LegalMaxKg!.Value)}"
+            ? $" · FUERA DE NORMA: excede {MopCalculator.ExcessText(record)}"
             : "";
 }

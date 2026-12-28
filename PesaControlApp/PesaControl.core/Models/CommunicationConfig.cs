@@ -15,7 +15,8 @@ public enum ProtocolType
     ModbusAsciiCfg,
     ModbusTcpCfg,
     AsciiCfg,
-    AsciiTcpCfg
+    AsciiTcpCfg,
+    SimulatorAxles
 }
 
 public class CommunicationConfig
