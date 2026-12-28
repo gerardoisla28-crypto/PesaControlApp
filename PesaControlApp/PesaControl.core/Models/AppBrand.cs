@@ -2,7 +2,7 @@ namespace PesaControl.Core.Models;
 
 /// <summary>
 /// Marca visible del producto: nombre, empresa desarrolladora y versión.
-/// Cambiar la marca se hace aquí; el icono se genera con PesaControl/Assets/generar_icono.py (y la versión en el &lt;Version&gt; de PesaControl.UI.csproj).
+/// Cambiar la marca se hace aquí; el icono es PesaControl/Assets/app.ico (y la versión en el &lt;Version&gt; de PesaControl.UI.csproj).
 /// Los nombres internos (espacios de nombres, carpeta %LocalAppData%\PesaControl, base de datos,
 /// extensión .pesabackup) no se tocan para que las instalaciones y respaldos existentes sigan sirviendo.
 /// </summary>
