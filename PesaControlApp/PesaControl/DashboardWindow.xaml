@@ -13,7 +13,7 @@
         Background="{StaticResource SurfaceDarkBrush}">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="184" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
@@ -29,17 +29,14 @@
 
                 <!-- Logo -->
                 <Border Grid.Row="0" BorderBrush="{StaticResource SurfaceLightBrush}"
-                        BorderThickness="0,0,0,1" Padding="0,20,0,15">
+                        BorderThickness="0,0,0,1" Padding="0,12,0,10"
+                        ToolTip="{x:Static brand:AppBrand.Tagline}">
                     <StackPanel>
-                        <Image Source="Assets/product-tile.png" Width="110" Height="110"
-                               HorizontalAlignment="Center" Margin="0,0,0,8"
+                        <Image Source="Assets/product-tile.png" Width="60" Height="60"
+                               HorizontalAlignment="Center" Margin="0,0,0,4"
                                RenderOptions.BitmapScalingMode="HighQuality" />
                         <TextBlock Text="{x:Static brand:AppBrand.NameUpper}" Style="{StaticResource SidebarTitle}"
-                                   HorizontalAlignment="Center" Margin="0" />
-                        <TextBlock Text="{x:Static brand:AppBrand.Tagline}"
-                                   Foreground="{StaticResource TextMutedBrush}"
-                                   FontSize="10"
-                                   HorizontalAlignment="Center" />
+                                   FontSize="15" HorizontalAlignment="Center" Margin="0" />
                     </StackPanel>
                 </Border>
 
@@ -122,9 +119,19 @@
                 </StackPanel>
 
                 <!-- Version -->
-                <StackPanel Grid.Row="3" Margin="15,0,15,15">
-                    <!-- Estado de cada báscula, siempre a la vista: verde conectada, ámbar simulador, rojo desconectada -->
+                <StackPanel Grid.Row="3" Margin="12,0,12,10">
+                    <!-- Estado de cada báscula: verde conectada, ámbar simulador, rojo desconectada.
+                         En Pesaje no se muestra: el visor ya dice lo mismo. -->
                     <ItemsControl ItemsSource="{Binding WeighingVM.ScaleDisplays}" Margin="0,0,0,10" Focusable="False">
+                        <ItemsControl.Style>
+                            <Style TargetType="ItemsControl">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding CurrentSection}" Value="Pesaje">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ItemsControl.Style>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Border CornerRadius="12" Padding="10,4" Margin="0,0,0,4">
@@ -144,7 +151,7 @@
                                             </Style.Triggers>
                                         </Style>
                                     </Border.Style>
-                                    <TextBlock Foreground="White" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                                    <TextBlock Foreground="White" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Text" Value="{Binding Name, StringFormat='● {0}: desconectada'}" />
@@ -165,16 +172,16 @@
                     </ItemsControl>
 
                     <Separator Background="{StaticResource SurfaceLightBrush}"
-                               Margin="0,0,0,10" />
+                               Margin="0,0,0,8" />
                     <TextBlock Text="Desarrollado por"
                                Foreground="{StaticResource TextMutedBrush}"
                                FontSize="10" HorizontalAlignment="Center" />
-                    <Image Source="Assets/pm7-logo.png" Width="120" Margin="0,5,0,4"
+                    <Image Source="Assets/pm7-logo.png" Width="76" Margin="0,3,0,2"
                            HorizontalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"
                            ToolTip="{x:Static brand:AppBrand.DevelopedBy}" />
                     <TextBlock Text="{x:Static brand:AppBrand.VersionLabel}"
                                Foreground="{StaticResource TextMutedBrush}"
-                               FontSize="11" HorizontalAlignment="Center" />
+                               FontSize="10" HorizontalAlignment="Center" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -186,7 +193,7 @@
             </Grid.RowDefinitions>
 
             <!-- FRANJA DE AVISOS: el último error de cualquier equipo, fija y visible desde todas las pantallas -->
-            <Border Margin="15,15,15,0" Padding="14,10" CornerRadius="8"
+            <Border Margin="12,12,12,0" Padding="14,10" CornerRadius="8"
                     DataContext="{x:Static svc:AlertCenter.Instance}"
                     Visibility="{Binding HasCurrent, Converter={StaticResource BoolToVis}}">
                 <Border.Style>
@@ -258,7 +265,7 @@
             </Border>
 
             <!-- MAIN CONTENT -->
-            <Border Grid.Row="1" Margin="15" Padding="20" CornerRadius="8"
+            <Border Grid.Row="1" Margin="12" Padding="14" CornerRadius="8"
                     Background="{StaticResource SurfaceCardBrush}"
                     BorderBrush="{StaticResource SurfaceLightBrush}" BorderThickness="1">
                 <ContentControl Content="{Binding CurrentViewModel}" Focusable="False" />
