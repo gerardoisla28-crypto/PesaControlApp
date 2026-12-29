@@ -642,6 +642,10 @@ namespace PesaControl.Data.Migrations.Postgres
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<string>("AxleGroupWeights")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<string>("AxleGroups")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");

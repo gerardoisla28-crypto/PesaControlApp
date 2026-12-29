@@ -4,7 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              mc:Ignorable="d"
-             d:DesignHeight="600" d:DesignWidth="340"
+             d:DesignHeight="600" d:DesignWidth="270"
              Foreground="{StaticResource TextPrimaryBrush}">
     <UserControl.Resources>
         <!-- Tarjeta de la cámara: módulo instalado, cámara configurada y el administrador quiere mostrarla -->
@@ -22,9 +22,9 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Tarjeta de la barrera: módulo instalado y visible en Pesaje. Si el equipo está desconectado se muestra
+        <!-- Barrera: módulo instalado y visible en Pesaje. Si el equipo está desconectado se muestra
              igual (con el aviso), para que el operador lo note; se oculta solo si el equipo informa que no tiene barrera. -->
-        <Style x:Key="BarrierCardStyle" TargetType="Border" BasedOn="{StaticResource CardPanel}">
+        <Style x:Key="BarrierCardStyle" TargetType="Border">
             <Setter Property="Visibility" Value="Collapsed" />
             <Style.Triggers>
                 <MultiDataTrigger>
@@ -44,8 +44,8 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Tarjeta del semáforo: mismo criterio que la barrera -->
-        <Style x:Key="TrafficLightCardStyle" TargetType="Border" BasedOn="{StaticResource CardPanel}">
+        <!-- Semáforo: mismo criterio que la barrera -->
+        <Style x:Key="TrafficLightCardStyle" TargetType="Border">
             <Setter Property="Visibility" Value="Collapsed" />
             <Style.Triggers>
                 <MultiDataTrigger>
@@ -72,7 +72,6 @@
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{StaticResource AccentOrangeBrush}" />
             <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="0,0,0,8" />
             <Setter Property="Visibility" Value="Collapsed" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ControlsVM.BarrierVM.IsConnected}" Value="False">
@@ -81,28 +80,12 @@
             </Style.Triggers>
         </Style>
 
-        <Style x:Key="TrafficLightCircle" TargetType="Ellipse">
-            <Setter Property="Width" Value="48" />
-            <Setter Property="Height" Value="48" />
-            <Setter Property="Stroke" Value="{StaticResource TextMutedBrush}" />
-            <Setter Property="StrokeThickness" Value="2" />
-            <Setter Property="Fill" Value="{StaticResource SurfaceLightBrush}" />
-            <Setter Property="Effect">
-                <Setter.Value>
-                    <DropShadowEffect BlurRadius="0" Opacity="0" ShadowDepth="0" />
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="TrafficLightGlow" TargetType="Ellipse" BasedOn="{StaticResource TrafficLightCircle}">
-            <Setter Property="Opacity" Value="0.15" />
-        </Style>
     </UserControl.Resources>
 
     <!-- En pantallas bajas (notebooks de 14 o 15") la cámara, la barrera y el semáforo no caben: la columna se desplaza. -->
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -124,22 +107,15 @@
                            Margin="0,0,0,8" />
 
                 <!-- Camera selector -->
-                <WrapPanel Grid.Row="1" Margin="0,0,0,6">
-                    <ComboBox ItemsSource="{Binding CameraVM.Cameras}"
-                              SelectedItem="{Binding CameraVM.SelectedCamera}"
-                              DisplayMemberPath="Name"
-                              Width="200"
-                              FontSize="11"
-                              Margin="0,0,4,0" />
-                    <Button Content="⛔" Command="{Binding CameraVM.DisconnectCommand}"
-                            Width="28" Height="22" FontSize="12"
-                            Style="{StaticResource DangerButton}"
-                            Padding="0" />
-                </WrapPanel>
+                <ComboBox Grid.Row="1" Margin="0,0,0,6"
+                          ItemsSource="{Binding CameraVM.Cameras}"
+                          SelectedItem="{Binding CameraVM.SelectedCamera}"
+                          DisplayMemberPath="Name"
+                          FontSize="11" />
 
                 <!-- Live preview -->
                 <Border Grid.Row="2" Background="{StaticResource SurfaceDarkBrush}"
-                        CornerRadius="6" Padding="4" MinHeight="150"
+                        CornerRadius="6" Padding="4" MinHeight="140"
                         Cursor="Hand" MouseDown="CameraPreview_MouseDown">
                     <Grid>
                         <Image Source="{Binding CameraVM.CurrentFrame}"
@@ -172,259 +148,269 @@
                         Style="{StaticResource PrimaryButton}"
                         FontSize="11" Padding="8,4"
                         HorizontalAlignment="Stretch"
-                        Margin="0,6,0,0" />
+                        Margin="0,6,0,0"
+                        Visibility="{Binding CameraVM.IsPreviewRunning, Converter={StaticResource InverseBoolToVis}}" />
+                <Button Grid.Row="4" Content="Desconectar cámara"
+                        Command="{Binding CameraVM.DisconnectCommand}"
+                        Style="{StaticResource DangerButton}"
+                        FontSize="11" Padding="8,4"
+                        HorizontalAlignment="Stretch"
+                        Margin="0,6,0,0"
+                        Visibility="{Binding CameraVM.IsPreviewRunning, Converter={StaticResource BoolToVis}}" />
             </Grid>
         </Border>
 
-        <!-- ═══════ ACCESS CONTROL SECTION ═══════ -->
-        <Border x:Name="BarrierCard" Grid.Row="1" Style="{StaticResource BarrierCardStyle}" Padding="10" Margin="0,0,0,8">
+        <!-- ═══════ ACCESO: barrera y semáforo son un mismo equipo, así que comparten tarjeta y aviso ═══════ -->
+        <Border x:Name="AccessCard" Grid.Row="1" Style="{StaticResource CardPanel}" Padding="10" Margin="0,0,0,8" VerticalAlignment="Top">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
 
-                <StackPanel>
-                    <TextBlock Text="BARRERA" FontSize="11" FontWeight="Bold"
-                               Foreground="{StaticResource TextSecondaryBrush}"
-                               Margin="0,0,0,10" />
-                    <TextBlock Style="{StaticResource DisconnectedNotice}" />
-                </StackPanel>
-
-                <!-- Dibujo de la barrera: se levanta al abrir y baja al cerrar -->
-                <Viewbox Grid.Row="1" Width="170" Stretch="Uniform" HorizontalAlignment="Center" Margin="0,0,0,12">
-                    <Canvas Width="210" Height="96">
-                        <!-- Suelo -->
-                        <Rectangle Canvas.Left="0" Canvas.Top="86" Width="210" Height="5" RadiusX="2" RadiusY="2" Fill="#9CA3AF" />
-                        <!-- Apoyo donde descansa el brazo -->
-                        <Rectangle Canvas.Left="186" Canvas.Top="56" Width="10" Height="30" RadiusX="2" RadiusY="2" Fill="#6B7280" />
-                        <!-- Poste base -->
-                        <Border Canvas.Left="8" Canvas.Top="38" Width="32" Height="48" CornerRadius="5" BorderBrush="#374151" BorderThickness="2">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <GradientStop Color="#4B5563" Offset="0" />
-                                    <GradientStop Color="#9CA3AF" Offset="0.5" />
-                                    <GradientStop Color="#4B5563" Offset="1" />
-                                </LinearGradientBrush>
-                            </Border.Background>
+                <!-- Título y, a la derecha, el estado: desconectado, o cómo está la barrera -->
+                <DockPanel Grid.ColumnSpan="2" Margin="0,0,0,10">
+                    <Grid DockPanel.Dock="Right" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource DisconnectedNotice}" />
+                        <Border Style="{StaticResource BarrierCardStyle}">
+                            <Border CornerRadius="4" Padding="8,2"
+                                    Background="{Binding ControlsVM.BarrierVM.IsOpen, Converter={StaticResource BoolToGreenRedBrush}}"
+                                    Visibility="{Binding ControlsVM.BarrierVM.IsConnected, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding ControlsVM.BarrierVM.IsOpen, Converter={StaticResource BoolToOpenClosed}}"
+                                           FontWeight="Bold" Foreground="White" FontSize="11" />
+                            </Border>
                         </Border>
-                        <!-- Brazo (rayas rojas y blancas) -->
-                        <Border Canvas.Left="24" Canvas.Top="45" Width="170" Height="14" CornerRadius="3"
-                                BorderBrush="#7F1D1D" BorderThickness="1" RenderTransformOrigin="0,0.5">
-                            <Border.Background>
-                                <DrawingBrush TileMode="Tile" Viewport="0,0,28,14" ViewportUnits="Absolute"
-                                              Viewbox="0,0,28,14" ViewboxUnits="Absolute">
-                                    <DrawingBrush.Drawing>
-                                        <DrawingGroup>
-                                            <GeometryDrawing Brush="White">
-                                                <GeometryDrawing.Geometry>
-                                                    <RectangleGeometry Rect="0,0,28,14" />
-                                                </GeometryDrawing.Geometry>
-                                            </GeometryDrawing>
-                                            <GeometryDrawing Brush="#E53935">
-                                                <GeometryDrawing.Geometry>
-                                                    <RectangleGeometry Rect="14,0,14,14" />
-                                                </GeometryDrawing.Geometry>
-                                            </GeometryDrawing>
-                                        </DrawingGroup>
-                                    </DrawingBrush.Drawing>
-                                </DrawingBrush>
-                            </Border.Background>
-                            <Border.Style>
-                                <Style TargetType="Border">
-                                    <Setter Property="RenderTransform">
-                                        <Setter.Value>
-                                            <RotateTransform Angle="0" />
-                                        </Setter.Value>
-                                    </Setter>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding ControlsVM.BarrierVM.IsOpen}" Value="True">
-                                            <DataTrigger.EnterActions>
-                                                <BeginStoryboard>
-                                                    <Storyboard>
-                                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                                                         To="-68" Duration="0:0:0.6">
-                                                            <DoubleAnimation.EasingFunction>
-                                                                <CubicEase EasingMode="EaseInOut" />
-                                                            </DoubleAnimation.EasingFunction>
-                                                        </DoubleAnimation>
-                                                    </Storyboard>
-                                                </BeginStoryboard>
-                                            </DataTrigger.EnterActions>
-                                            <DataTrigger.ExitActions>
-                                                <BeginStoryboard>
-                                                    <Storyboard>
-                                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
-                                                                         To="0" Duration="0:0:0.6">
-                                                            <DoubleAnimation.EasingFunction>
-                                                                <CubicEase EasingMode="EaseInOut" />
-                                                            </DoubleAnimation.EasingFunction>
-                                                        </DoubleAnimation>
-                                                    </Storyboard>
-                                                </BeginStoryboard>
-                                            </DataTrigger.ExitActions>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Border.Style>
-                        </Border>
-                        <!-- Eje -->
-                        <Ellipse Canvas.Left="16" Canvas.Top="44" Width="16" Height="16" Fill="#374151" Stroke="#111827" StrokeThickness="2" />
-                    </Canvas>
-                </Viewbox>
+                    </Grid>
+                    <TextBlock Text="ACCESO" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"
+                               Foreground="{StaticResource TextSecondaryBrush}" />
+                </DockPanel>
 
-                <!-- Barrier buttons -->
-                <WrapPanel Grid.Row="2" HorizontalAlignment="Center" Margin="0,0,0,0">
-                    <Button Content="ABRIR"
-                            Command="{Binding ControlsVM.BarrierVM.OpenCommand}"
-                            IsEnabled="{Binding ControlsVM.BarrierVM.IsConnected}"
-                            Style="{StaticResource SuccessButton}"
-                            FontSize="14" FontWeight="Bold"
-                            Padding="20,10" Margin="0,0,6,0"
-                            MinWidth="100" />
-                    <Button Content="CERRAR"
-                            Command="{Binding ControlsVM.BarrierVM.CloseCommand}"
-                            IsEnabled="{Binding ControlsVM.BarrierVM.IsConnected}"
-                            Style="{StaticResource DangerButton}"
-                            FontSize="14" FontWeight="Bold"
-                            Padding="20,10"
-                            MinWidth="100" />
-                </WrapPanel>
+                <!-- Semáforo, en chico (solo las luces sobre fondo oscuro) -->
+                <Border x:Name="TrafficLightCard" Grid.Row="1" Style="{StaticResource TrafficLightCardStyle}"
+                        ToolTip="Semáforo" Margin="6,0,8,0">
+                    <Viewbox Height="96" Stretch="Uniform" VerticalAlignment="Bottom">
+                        <StackPanel Margin="8">
+                            <!-- Carcasa del semáforo (solo las luces sobre fondo oscuro) -->
+                            <Border CornerRadius="16" Padding="12,16" BorderThickness="3"
+                                    BorderBrush="#374151" HorizontalAlignment="Center">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <GradientStop Color="#0B0F17" Offset="0" />
+                                        <GradientStop Color="#1F2937" Offset="0.5" />
+                                        <GradientStop Color="#0B0F17" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="12" Opacity="0.35" ShadowDepth="3" />
+                                </Border.Effect>
+                                <StackPanel>
+                                    <Grid Width="62" Height="62" Margin="0,0,0,10">
+                                        <Ellipse Fill="#05070B" Stroke="#374151" StrokeThickness="2" />
+                                        <Ellipse Width="48" Height="48">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Fill">
+                                                        <Setter.Value>
+                                                            <RadialGradientBrush GradientOrigin="0.4,0.35">
+                                                                <GradientStop Color="#6B1F1B" Offset="0" />
+                                                                <GradientStop Color="#2A0B0A" Offset="1" />
+                                                            </RadialGradientBrush>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ControlsVM.BarrierVM.IsOpen}" Value="False">
+                                                            <Setter Property="Fill">
+                                                                <Setter.Value>
+                                                                    <RadialGradientBrush GradientOrigin="0.4,0.35">
+                                                                        <GradientStop Color="#FFAB91" Offset="0" />
+                                                                        <GradientStop Color="#F44336" Offset="0.55" />
+                                                                        <GradientStop Color="#B71C1C" Offset="1" />
+                                                                    </RadialGradientBrush>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                            <Setter Property="Effect">
+                                                                <Setter.Value>
+                                                                    <DropShadowEffect BlurRadius="22" Opacity="0.85"
+                                                                                      ShadowDepth="0" Color="#F44336" />
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                        <Ellipse Width="24" Height="12" Fill="White" Opacity="0.22"
+                                                 VerticalAlignment="Top" Margin="0,15,0,0" IsHitTestVisible="False" />
+                                        <Border Height="7" Width="62" VerticalAlignment="Top" Background="#0B0F17"
+                                                CornerRadius="31,31,0,0" IsHitTestVisible="False" />
+                                    </Grid>
+                                    <Grid Width="62" Height="62" Margin="0,0,0,0">
+                                        <Ellipse Fill="#05070B" Stroke="#374151" StrokeThickness="2" />
+                                        <Ellipse Width="48" Height="48">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Fill">
+                                                        <Setter.Value>
+                                                            <RadialGradientBrush GradientOrigin="0.4,0.35">
+                                                                <GradientStop Color="#1E5A22" Offset="0" />
+                                                                <GradientStop Color="#0A1F0B" Offset="1" />
+                                                            </RadialGradientBrush>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ControlsVM.BarrierVM.IsOpen}" Value="True">
+                                                            <Setter Property="Fill">
+                                                                <Setter.Value>
+                                                                    <RadialGradientBrush GradientOrigin="0.4,0.35">
+                                                                        <GradientStop Color="#C8E6C9" Offset="0" />
+                                                                        <GradientStop Color="#4CAF50" Offset="0.55" />
+                                                                        <GradientStop Color="#1B5E20" Offset="1" />
+                                                                    </RadialGradientBrush>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                            <Setter Property="Effect">
+                                                                <Setter.Value>
+                                                                    <DropShadowEffect BlurRadius="22" Opacity="0.85"
+                                                                                      ShadowDepth="0" Color="#4CAF50" />
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                        <Ellipse Width="24" Height="12" Fill="White" Opacity="0.22"
+                                                 VerticalAlignment="Top" Margin="0,15,0,0" IsHitTestVisible="False" />
+                                        <Border Height="7" Width="62" VerticalAlignment="Top" Background="#0B0F17"
+                                                CornerRadius="31,31,0,0" IsHitTestVisible="False" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
 
+                            <!-- Poste -->
+                            <Rectangle Width="12" Height="12" HorizontalAlignment="Center">
+                                <Rectangle.Fill>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <GradientStop Color="#4B5563" Offset="0" />
+                                        <GradientStop Color="#9CA3AF" Offset="0.5" />
+                                        <GradientStop Color="#4B5563" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Rectangle.Fill>
+                            </Rectangle>
+                        </StackPanel>
+                    </Viewbox>
+                </Border>
+
+                <Border x:Name="BarrierCard" Grid.Row="1" Grid.Column="1" Style="{StaticResource BarrierCardStyle}" MinHeight="110">
+                    <!-- Dibujo de la barrera: se levanta al abrir y baja al cerrar -->
+                    <Viewbox Width="124" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Bottom">
+                        <Canvas Width="210" Height="96">
+                            <!-- Suelo -->
+                            <Rectangle Canvas.Left="0" Canvas.Top="86" Width="210" Height="5" RadiusX="2" RadiusY="2" Fill="#9CA3AF" />
+                            <!-- Apoyo donde descansa el brazo -->
+                            <Rectangle Canvas.Left="186" Canvas.Top="56" Width="10" Height="30" RadiusX="2" RadiusY="2" Fill="#6B7280" />
+                            <!-- Poste base -->
+                            <Border Canvas.Left="8" Canvas.Top="38" Width="32" Height="48" CornerRadius="5" BorderBrush="#374151" BorderThickness="2">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <GradientStop Color="#4B5563" Offset="0" />
+                                        <GradientStop Color="#9CA3AF" Offset="0.5" />
+                                        <GradientStop Color="#4B5563" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
+                            <!-- Brazo (rayas rojas y blancas) -->
+                            <Border Canvas.Left="24" Canvas.Top="45" Width="170" Height="14" CornerRadius="3"
+                                    BorderBrush="#7F1D1D" BorderThickness="1" RenderTransformOrigin="0,0.5">
+                                <Border.Background>
+                                    <DrawingBrush TileMode="Tile" Viewport="0,0,28,14" ViewportUnits="Absolute"
+                                                  Viewbox="0,0,28,14" ViewboxUnits="Absolute">
+                                        <DrawingBrush.Drawing>
+                                            <DrawingGroup>
+                                                <GeometryDrawing Brush="White">
+                                                    <GeometryDrawing.Geometry>
+                                                        <RectangleGeometry Rect="0,0,28,14" />
+                                                    </GeometryDrawing.Geometry>
+                                                </GeometryDrawing>
+                                                <GeometryDrawing Brush="#E53935">
+                                                    <GeometryDrawing.Geometry>
+                                                        <RectangleGeometry Rect="14,0,14,14" />
+                                                    </GeometryDrawing.Geometry>
+                                                </GeometryDrawing>
+                                            </DrawingGroup>
+                                        </DrawingBrush.Drawing>
+                                    </DrawingBrush>
+                                </Border.Background>
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="RenderTransform">
+                                            <Setter.Value>
+                                                <RotateTransform Angle="0" />
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ControlsVM.BarrierVM.IsOpen}" Value="True">
+                                                <DataTrigger.EnterActions>
+                                                    <BeginStoryboard>
+                                                        <Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                             To="-55" Duration="0:0:0.6">
+                                                                <DoubleAnimation.EasingFunction>
+                                                                    <CubicEase EasingMode="EaseInOut" />
+                                                                </DoubleAnimation.EasingFunction>
+                                                            </DoubleAnimation>
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </DataTrigger.EnterActions>
+                                                <DataTrigger.ExitActions>
+                                                    <BeginStoryboard>
+                                                        <Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                             To="0" Duration="0:0:0.6">
+                                                                <DoubleAnimation.EasingFunction>
+                                                                    <CubicEase EasingMode="EaseInOut" />
+                                                                </DoubleAnimation.EasingFunction>
+                                                            </DoubleAnimation>
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </DataTrigger.ExitActions>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                            </Border>
+                            <!-- Eje -->
+                            <Ellipse Canvas.Left="16" Canvas.Top="44" Width="16" Height="16" Fill="#374151" Stroke="#111827" StrokeThickness="2" />
+                        </Canvas>
+                    </Viewbox>
+                </Border>
+
+                <Border Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource BarrierCardStyle}" Margin="0,12,0,0">
+                    <UniformGrid Rows="1">
+                        <Button Content="ABRIR"
+                                Command="{Binding ControlsVM.BarrierVM.OpenCommand}"
+                                IsEnabled="{Binding ControlsVM.BarrierVM.IsConnected}"
+                                Style="{StaticResource SuccessButton}"
+                                FontSize="14" FontWeight="Bold"
+                                Padding="8,9" Margin="0,0,4,0" />
+                        <Button Content="CERRAR"
+                                Command="{Binding ControlsVM.BarrierVM.CloseCommand}"
+                                IsEnabled="{Binding ControlsVM.BarrierVM.IsConnected}"
+                                Style="{StaticResource DangerButton}"
+                                FontSize="14" FontWeight="Bold"
+                                Padding="8,9" Margin="4,0,0,0" />
+                    </UniformGrid>
+                </Border>
             </Grid>
         </Border>
 
-        <!-- ═══════ SEMÁFORO (contenedor propio) ═══════ -->
-        <Border x:Name="TrafficLightCard" Grid.Row="2" Style="{StaticResource TrafficLightCardStyle}" Padding="10" Margin="0,0,0,8"
-                VerticalAlignment="Top">
-                    <StackPanel HorizontalAlignment="Center">
-                        <TextBlock Text="SEMÁFORO" FontSize="11" FontWeight="Bold"
-                                   HorizontalAlignment="Center"
-                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                   Margin="0,0,0,12" />
-                        <TextBlock Style="{StaticResource DisconnectedNotice}" />
-
-                        <!-- Carcasa del semáforo (solo las luces sobre fondo oscuro) -->
-                        <Border CornerRadius="16" Padding="12,16" BorderThickness="3"
-                                BorderBrush="#374151" HorizontalAlignment="Center">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <GradientStop Color="#0B0F17" Offset="0" />
-                                    <GradientStop Color="#1F2937" Offset="0.5" />
-                                    <GradientStop Color="#0B0F17" Offset="1" />
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <Border.Effect>
-                                <DropShadowEffect BlurRadius="12" Opacity="0.35" ShadowDepth="3" />
-                            </Border.Effect>
-                            <StackPanel>
-                                <Grid Width="62" Height="62" Margin="0,0,0,10">
-                                    <Ellipse Fill="#05070B" Stroke="#374151" StrokeThickness="2" />
-                                    <Ellipse Width="48" Height="48">
-                                        <Ellipse.Style>
-                                            <Style TargetType="Ellipse">
-                                                <Setter Property="Fill">
-                                                    <Setter.Value>
-                                                        <RadialGradientBrush GradientOrigin="0.4,0.35">
-                                                            <GradientStop Color="#6B1F1B" Offset="0" />
-                                                            <GradientStop Color="#2A0B0A" Offset="1" />
-                                                        </RadialGradientBrush>
-                                                    </Setter.Value>
-                                                </Setter>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding ControlsVM.BarrierVM.IsOpen}" Value="False">
-                                                        <Setter Property="Fill">
-                                                            <Setter.Value>
-                                                                <RadialGradientBrush GradientOrigin="0.4,0.35">
-                                                                    <GradientStop Color="#FFAB91" Offset="0" />
-                                                                    <GradientStop Color="#F44336" Offset="0.55" />
-                                                                    <GradientStop Color="#B71C1C" Offset="1" />
-                                                                </RadialGradientBrush>
-                                                            </Setter.Value>
-                                                        </Setter>
-                                                        <Setter Property="Effect">
-                                                            <Setter.Value>
-                                                                <DropShadowEffect BlurRadius="22" Opacity="0.85"
-                                                                                  ShadowDepth="0" Color="#F44336" />
-                                                            </Setter.Value>
-                                                        </Setter>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Ellipse.Style>
-                                    </Ellipse>
-                                    <Ellipse Width="24" Height="12" Fill="White" Opacity="0.22"
-                                             VerticalAlignment="Top" Margin="0,15,0,0" IsHitTestVisible="False" />
-                                    <Border Height="7" Width="62" VerticalAlignment="Top" Background="#0B0F17"
-                                            CornerRadius="31,31,0,0" IsHitTestVisible="False" />
-                                </Grid>
-                                <Grid Width="62" Height="62" Margin="0,0,0,0">
-                                    <Ellipse Fill="#05070B" Stroke="#374151" StrokeThickness="2" />
-                                    <Ellipse Width="48" Height="48">
-                                        <Ellipse.Style>
-                                            <Style TargetType="Ellipse">
-                                                <Setter Property="Fill">
-                                                    <Setter.Value>
-                                                        <RadialGradientBrush GradientOrigin="0.4,0.35">
-                                                            <GradientStop Color="#1E5A22" Offset="0" />
-                                                            <GradientStop Color="#0A1F0B" Offset="1" />
-                                                        </RadialGradientBrush>
-                                                    </Setter.Value>
-                                                </Setter>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding ControlsVM.BarrierVM.IsOpen}" Value="True">
-                                                        <Setter Property="Fill">
-                                                            <Setter.Value>
-                                                                <RadialGradientBrush GradientOrigin="0.4,0.35">
-                                                                    <GradientStop Color="#C8E6C9" Offset="0" />
-                                                                    <GradientStop Color="#4CAF50" Offset="0.55" />
-                                                                    <GradientStop Color="#1B5E20" Offset="1" />
-                                                                </RadialGradientBrush>
-                                                            </Setter.Value>
-                                                        </Setter>
-                                                        <Setter Property="Effect">
-                                                            <Setter.Value>
-                                                                <DropShadowEffect BlurRadius="22" Opacity="0.85"
-                                                                                  ShadowDepth="0" Color="#4CAF50" />
-                                                            </Setter.Value>
-                                                        </Setter>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Ellipse.Style>
-                                    </Ellipse>
-                                    <Ellipse Width="24" Height="12" Fill="White" Opacity="0.22"
-                                             VerticalAlignment="Top" Margin="0,15,0,0" IsHitTestVisible="False" />
-                                    <Border Height="7" Width="62" VerticalAlignment="Top" Background="#0B0F17"
-                                            CornerRadius="31,31,0,0" IsHitTestVisible="False" />
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Poste -->
-                        <Rectangle Width="12" Height="12" HorizontalAlignment="Center">
-                            <Rectangle.Fill>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <GradientStop Color="#4B5563" Offset="0" />
-                                    <GradientStop Color="#9CA3AF" Offset="0.5" />
-                                    <GradientStop Color="#4B5563" Offset="1" />
-                                </LinearGradientBrush>
-                            </Rectangle.Fill>
-                        </Rectangle>
-
-                        <!-- Estado (fuera del fondo oscuro) -->
-                        <Border CornerRadius="4" Padding="12,5" Margin="0,12,0,0" HorizontalAlignment="Center"
-                                Background="{Binding ControlsVM.BarrierVM.IsOpen, Converter={StaticResource BoolToGreenRedBrush}}">
-                            <TextBlock Text="{Binding ControlsVM.BarrierVM.IsOpen, Converter={StaticResource BoolToOpenClosed}}"
-                                       HorizontalAlignment="Center" FontWeight="Bold"
-                                       Foreground="White" FontSize="12" />
-                        </Border>
-                    </StackPanel>
-        </Border>
-
         <!-- ═══════ AUTOMATIZACIÓN (solo si está encendida) ═══════ -->
-        <Border x:Name="AutomationCard" Grid.Row="3" Style="{StaticResource CardPanel}" Padding="8,6" VerticalAlignment="Top"
+        <Border x:Name="AutomationCard" Grid.Row="2" Style="{StaticResource CardPanel}" Padding="8,6" VerticalAlignment="Top"
                 Visibility="{Binding ControlsVM.Automation.IsEnabled, Converter={StaticResource BoolToVisibilityConverter}, FallbackValue=Collapsed}">
             <StackPanel>
                 <TextBlock Text="{Binding ControlsVM.Automation.StateTitle}" FontSize="11" FontWeight="Bold"

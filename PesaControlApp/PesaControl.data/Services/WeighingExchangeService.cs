@@ -144,6 +144,7 @@ public partial class WeighingExchangeService
         LegalMaxKg = r.LegalMaxKg,
         OverweightKg = r.OverweightKg,
         AxleGroupLimits = r.AxleGroupLimits,
+        AxleGroupWeights = r.AxleGroupWeights,
         DispatchGuide = r.DispatchGuide,
         MovementType = r.MovementType,
         ErpDocumentRef = r.ErpDocumentRef,

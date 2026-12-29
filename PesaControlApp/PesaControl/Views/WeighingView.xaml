@@ -5,6 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:behaviors="clr-namespace:PesaControl.UI.Behaviors"
              xmlns:views="clr-namespace:PesaControl.UI.Views"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
              mc:Ignorable="d"
              d:DesignHeight="600" d:DesignWidth="800"
              Foreground="{StaticResource TextPrimaryBrush}">
@@ -80,7 +81,7 @@
                     <ControlTemplate TargetType="RadioButton">
                         <Border x:Name="Tile" Background="{StaticResource SurfaceCardBrush}"
                                 BorderBrush="{StaticResource SurfaceLightBrush}" BorderThickness="2"
-                                CornerRadius="8" Padding="8,9" MinHeight="58">
+                                CornerRadius="8" Padding="8,7" MinHeight="38">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -170,7 +171,7 @@
 
         <!-- IZQUIERDA: básculas + formulario + acciones + pesajes del día -->
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
-                      Margin="0,0,15,0">
+                      Margin="0,0,12,0">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -196,59 +197,69 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Border Background="{StaticResource VisorBgBrush}" CornerRadius="10"
-                                        BorderBrush="{StaticResource VisorBorderBrush}" BorderThickness="3"
-                                        Padding="20,14,20,12" Margin="0,0,8,8" MinWidth="300">
+                                        BorderBrush="{StaticResource VisorBorderBrush}" BorderThickness="2"
+                                        Padding="14,8" Margin="0,0,8,10" MinWidth="280">
                                     <Grid>
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
 
-                                        <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold"
-                                                   Foreground="{StaticResource VisorLabelBrush}"
-                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <!-- Nombre y estado a la izquierda, el número a la derecha -->
+                                        <StackPanel VerticalAlignment="Center" MaxWidth="190">
+                                            <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource VisorLabelBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
 
-                                        <!-- Estado: ESTABLE / EN MOVIMIENTO / SIN CONEXIÓN -->
-                                        <Border Grid.Column="1" CornerRadius="14" Padding="14,4">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="{StaticResource VisorMovingBrush}" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsStable}" Value="True">
-                                                            <Setter Property="Background" Value="{StaticResource VisorStableBrush}" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding IsConnected}" Value="False">
-                                                            <Setter Property="Background" Value="{StaticResource AccentRedBrush}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                            <TextBlock FontSize="16" FontWeight="Bold" Foreground="White">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Text" Value="EN MOVIMIENTO" />
+                                            <!-- Estado: ESTABLE / EN MOVIMIENTO / SIN CONEXIÓN -->
+                                            <Border CornerRadius="11" Padding="10,3" Margin="0,5,0,0" HorizontalAlignment="Left">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{StaticResource VisorMovingBrush}" />
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsStable}" Value="True">
-                                                                <Setter Property="Text" Value="ESTABLE" />
+                                                                <Setter Property="Background" Value="{StaticResource VisorStableBrush}" />
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding IsConnected}" Value="False">
-                                                                <Setter Property="Text" Value="SIN CONEXIÓN" />
-                                                                <Setter Property="Foreground" Value="White" />
+                                                                <Setter Property="Background" Value="{StaticResource AccentRedBrush}" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </Border>
+                                                </Border.Style>
+                                                <TextBlock FontSize="13" FontWeight="Bold" Foreground="White">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Text" Value="EN MOVIMIENTO" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsStable}" Value="True">
+                                                                    <Setter Property="Text" Value="ESTABLE" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsConnected}" Value="False">
+                                                                    <Setter Property="Text" Value="SIN CONEXIÓN" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
 
-                                        <!-- El número se agranda hasta llenar el ancho disponible (y se achica si no cabe) -->
-                                        <Viewbox Grid.Row="1" Grid.ColumnSpan="2" Height="130" Stretch="Uniform"
-                                                 HorizontalAlignment="Right" Margin="0,6,0,0">
+                                            <!-- Báscula simulada: los pesos no son reales -->
+                                            <Border CornerRadius="11" Padding="10,2" Margin="0,4,0,0" HorizontalAlignment="Left"
+                                                    Background="{StaticResource AccentAmberBrush}"
+                                                    ToolTip="Báscula simulada: los pesos no son reales."
+                                                    Visibility="{Binding IsSimulator, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <TextBlock Text="SIMULADOR" FontSize="11" FontWeight="Bold"
+                                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                            </Border>
+                                        </StackPanel>
+
+                                        <!-- El número se achica si no cabe -->
+                                        <Viewbox Grid.Column="1" Height="76" Stretch="Uniform"
+                                                 HorizontalAlignment="Right" Margin="12,0,0,0">
                                             <TextBlock FontFamily="Consolas" FontWeight="Bold">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
@@ -268,69 +279,53 @@
                                         </Viewbox>
 
                                         <!-- Sin conexión: qué hacer, en el mismo visor -->
-                                        <TextBlock Grid.Row="2" Grid.ColumnSpan="2" FontSize="14" TextWrapping="Wrap"
-                                                   Foreground="{StaticResource VisorLabelBrush}" Margin="0,6,0,0"
+                                        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" FontSize="12" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource VisorLabelBrush}" Margin="0,4,0,0"
                                                    Visibility="{Binding IsConnected, Converter={StaticResource InverseBoolToVis}}"
-                                                   Text="Sin lectura de la báscula. Pulse «Conectar». Si no conecta: revise que el indicador esté encendido, el cable al PC y el puerto COM en Configuración › Báscula." />
+                                                   Text="Pulse «Conectar». Si no conecta, revise que el indicador esté encendido, el cable y el puerto COM." />
                                     </Grid>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <!-- Conexión de las básculas -->
-                    <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="4,0,0,8">
+                    <!-- Conexión de las básculas: solo el botón que sirve en cada momento -->
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,0,10">
                         <Button Content="Conectar"
                                 Command="{Binding ConnectCommand}"
                                 ToolTip="Conecta todas las básculas configuradas"
                                 Style="{StaticResource PrimaryButton}"
-                                Padding="12,7" Margin="0,0,0,4" />
+                                Padding="14,9" Margin="0,2"
+                                Visibility="{Binding HasDisconnectedScale, Converter={StaticResource BoolToVisibilityConverter}}" />
                         <Button Content="Desconectar"
                                 Command="{Binding DisconnectCommand}"
                                 Style="{StaticResource NeutralAction}"
-                                Padding="12,7" />
-                        <TextBlock Text="{Binding ScaleDisplays[0].StatusText}"
-                                   FontSize="11"
-                                   Foreground="{Binding ScaleDisplays[0].IsConnected, Converter={StaticResource ConnectedBrushConverter}}"
-                                   HorizontalAlignment="Center"
-                                   Margin="0,4,0,0" />
+                                Padding="14,9" Margin="0,2"
+                                Visibility="{Binding HasConnectedScale, Converter={StaticResource BoolToVisibilityConverter}}" />
                     </StackPanel>
                 </Grid>
 
                 <!-- 2. DATOS DEL VEHÍCULO: la empresa primero, porque filtra operadores y conductores -->
-                <Border Grid.Row="1" Style="{StaticResource CardPanel}" Padding="14,12" Margin="0,0,0,8">
+                <Border Grid.Row="1" Style="{StaticResource CardPanel}" Padding="14,12" Margin="0,0,0,10">
                     <StackPanel>
-                        <TextBlock Text="TIPO DE PESAJE" Style="{StaticResource CardCaption}" />
                         <!-- Con la 1ª pesada hecha el tipo queda fijo: lo da el pesaje abierto -->
                         <UniformGrid Columns="4" Margin="0,0,-8,6"
                                      IsEnabled="{Binding CanChooseType}">
                             <RadioButton Style="{StaticResource TypeTile}" IsChecked="{Binding IsReceptionType}"
                                          ToolTip="Entra material (compra): el camión entra cargado y sale vacío">
-                                <StackPanel>
-                                    <TextBlock Text="RECEPCIÓN" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" />
-                                    <TextBlock Text="entra cargado · 2 pesadas" FontSize="11" HorizontalAlignment="Center" Opacity="0.85" />
-                                </StackPanel>
+                                <TextBlock Text="RECEPCIÓN" FontWeight="Bold" FontSize="14" />
                             </RadioButton>
                             <RadioButton Style="{StaticResource TypeTile}" IsChecked="{Binding IsDispatchType}"
                                          ToolTip="Sale material (venta): el camión entra vacío y sale cargado">
-                                <StackPanel>
-                                    <TextBlock Text="DESPACHO" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" />
-                                    <TextBlock Text="sale cargado · 2 pesadas" FontSize="11" HorizontalAlignment="Center" Opacity="0.85" />
-                                </StackPanel>
+                                <TextBlock Text="DESPACHO" FontWeight="Bold" FontSize="14" />
                             </RadioButton>
                             <RadioButton Style="{StaticResource TypeTile}" IsChecked="{Binding IsServiceType}"
                                          ToolTip="Pesaje a terceros: no mueve inventario ni va al ERP">
-                                <StackPanel>
-                                    <TextBlock Text="SERVICIO" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" />
-                                    <TextBlock Text="terceros · no va al ERP" FontSize="11" HorizontalAlignment="Center" Opacity="0.85" />
-                                </StackPanel>
+                                <TextBlock Text="SERVICIO" FontWeight="Bold" FontSize="14" />
                             </RadioButton>
                             <RadioButton Style="{StaticResource TypeTile}" IsChecked="{Binding IsTestType}"
                                          ToolTip="Prueba de la báscula: no va al ERP ni a los reportes">
-                                <StackPanel>
-                                    <TextBlock Text="PRUEBA" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" />
-                                    <TextBlock Text="verificar báscula · 1 pesada" FontSize="11" HorizontalAlignment="Center" Opacity="0.85" />
-                                </StackPanel>
+                                <TextBlock Text="PRUEBA" FontWeight="Bold" FontSize="14" />
                             </RadioButton>
                         </UniformGrid>
                         <Grid Margin="0,0,0,12">
@@ -347,9 +342,17 @@
                                       Visibility="{Binding IsServiceType, Converter={StaticResource BoolToVisibilityConverter}}" />
                         </Grid>
 
-                        <TextBlock Text="DATOS DEL PESAJE" Style="{StaticResource CardCaption}" />
+                        <!-- El operador no se elige (es la sesión iniciada): va como texto, no como un campo más -->
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
+                                       ToolTip="Es el usuario con la sesión iniciada; se registra automáticamente">
+                                <Run Text="Operador:" /> <Run Text="{Binding OperatorName, Mode=OneWay}" FontWeight="SemiBold" />
+                            </TextBlock>
+                            <TextBlock Text="DATOS DEL PESAJE" Style="{StaticResource CardCaption}" />
+                        </DockPanel>
                         <Grid>
                             <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
@@ -372,7 +375,7 @@
                                     <TextBox Text="{Binding LicensePlate}"
                                              FontFamily="Consolas" FontSize="18" FontWeight="Bold"
                                              CharacterCasing="Upper"
-                                             ToolTip="Patente del vehículo (obligatoria)"
+                                             ToolTip="Obligatoria. Si la patente tiene un pesaje abierto, la pesada que registre será la 2ª."
                                              behaviors:TextBoxBehaviors.PlateCountry="{Binding PlateCountry}" />
                                     <ComboBox Grid.Column="1"
                                               ItemsSource="{Binding Countries}"
@@ -406,29 +409,9 @@
                                     <TextBlock Text="Carga mixta: ver productos abajo" FontStyle="Italic"
                                                Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                 </Border>
-                                <CheckBox Content="Carga mixta (varios productos)" IsChecked="{Binding IsMixedLoad}" Margin="0,6,0,0"
-                                          ToolTip="El camión lleva más de un producto, p. ej. 10.000 kg de arena y el resto de ripio"
-                                          Visibility="{Binding IsMultiProductAvailable, Converter={StaticResource BoolToVisibilityConverter}}" />
                             </StackPanel>
 
                             <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,10,0">
-                                <TextBlock Text="Operador" Style="{StaticResource FieldLabel}" />
-                                <Border Background="{StaticResource SurfaceDarkBrush}" CornerRadius="3"
-                                        BorderBrush="{StaticResource SurfaceLightBrush}" BorderThickness="1"
-                                        Padding="8,5" MinHeight="26"
-                                        ToolTip="Es el usuario con la sesión iniciada; se registra automáticamente">
-                                    <TextBlock Text="{Binding OperatorName}" FontWeight="SemiBold"
-                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                </Border>
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="1" Grid.Column="2">
-                                <TextBlock Text="Guía de despacho" Style="{StaticResource FieldLabel}" />
-                                <TextBox Text="{Binding DispatchGuide, UpdateSourceTrigger=PropertyChanged}" MaxLength="30"
-                                         ToolTip="Número de la guía de despacho (opcional). Se imprime en el ticket." />
-                            </StackPanel>
-
-                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,10,0">
                                 <TextBlock Text="Conductor" Style="{StaticResource FieldLabel}" />
                                 <ComboBox ItemsSource="{Binding DriversView}"
                                           Text="{Binding DriverName, UpdateSourceTrigger=PropertyChanged}"
@@ -440,10 +423,28 @@
                                           ToolTip="Escriba para buscar"
                                           MaxDropDownHeight="200" />
                             </StackPanel>
-                        </Grid>
-                        <TextBlock Text="* Obligatorio para registrar la pesada. Si la patente tiene un pesaje abierto, la pesada que registre será la 2ª. El operador es el usuario con sesión iniciada." FontSize="11"
-                                   Foreground="{StaticResource TextMutedBrush}" Margin="1,8,0,0" />
 
+                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,10,0">
+                                <TextBlock Text="Guía de despacho" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding DispatchGuide, UpdateSourceTrigger=PropertyChanged}" MaxLength="30"
+                                         materialDesign:TextFieldAssist.CharacterCounterVisibility="Collapsed"
+                                         ToolTip="Número de la guía de despacho (opcional). Se imprime en el ticket." />
+                            </StackPanel>
+
+                            <CheckBox Content="Carga mixta (varios productos)" IsChecked="{Binding IsMixedLoad}"
+                                      Grid.Row="1" Grid.Column="2" VerticalAlignment="Bottom" Margin="0,0,0,4"
+                                      ToolTip="El camión lleva más de un producto, p. ej. 10.000 kg de arena y el resto de ripio"
+                                      Visibility="{Binding IsMultiProductAvailable, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                            <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,10,0,0">
+                                <TextBlock Text="Observaciones" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{Binding Observations, UpdateSourceTrigger=PropertyChanged}" MaxLength="500"
+                                         TextWrapping="Wrap" AcceptsReturn="False" MaxHeight="66"
+                                         materialDesign:TextFieldAssist.CharacterCounterVisibility="Collapsed"
+                                         VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                                         ToolTip="Opcional (máx. 500 caracteres). Se imprime en el ticket. En la 2ª pesada se puede completar." />
+                            </StackPanel>
+                        </Grid>
                         <!-- Carga mixta (módulo de pago «Varios productos por pesaje»): solo con el módulo activado y la casilla marcada -->
                         <Border Margin="0,10,0,0" Padding="10,8" CornerRadius="6"
                                 Background="{StaticResource SurfaceDarkBrush}"
@@ -560,6 +561,7 @@
                                                VerticalAlignment="Center" Margin="0,0,10,0" />
                                     <ComboBox Grid.Column="1" ItemsSource="{Binding Rodados}"
                                               SelectedItem="{Binding SelectedRodado}"
+                                              IsEnabled="{Binding CanChooseRodado}"
                                               DisplayMemberPath="Display" MaxDropDownHeight="260"
                                               ToolTip="Tipo de camión según la clasificación MOP. Sin elegir, no se controla el peso por eje." />
                                 </Grid>
@@ -585,12 +587,46 @@
                                                     </Border.Style>
                                                     <TextBlock Text="{Binding Code}" Foreground="White" FontWeight="Bold" />
                                                 </Border>
+                                                <TextBlock Text="{Binding MeasuredText}" FontSize="16" FontWeight="Bold"
+                                                           HorizontalAlignment="Center" Margin="0,3,0,0">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsExceeded}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource AccentRedBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
                                                 <TextBlock Text="{Binding LimitText}" FontSize="11" HorizontalAlignment="Center"
                                                            Foreground="{StaticResource TextSecondaryBrush}" />
+                                                <!-- Marca el conjunto que toca pesar -->
+                                                <Border Height="3" CornerRadius="1.5" Margin="0,3,0,0"
+                                                        Background="{StaticResource AccentGreenBrush}"
+                                                        Visibility="{Binding IsNext, Converter={StaticResource BoolToVisibilityConverter}}" />
                                             </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <!-- Pesaje por ejes con el camión detenido (opcional, en la pesada con carga) -->
+                                <StackPanel Margin="0,8,0,0">
+                                    <TextBlock Text="{Binding AxleHint}" FontSize="13" TextWrapping="Wrap"
+                                               Foreground="{StaticResource TextPrimaryBrush}" />
+                                    <WrapPanel Margin="0,6,0,0"
+                                               Visibility="{Binding CanWeighAxles, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <Button Content="{Binding CaptureAxleText}" Command="{Binding CaptureAxleCommand}"
+                                                Style="{StaticResource PrimaryButton}" Padding="12,8" Margin="0,0,6,4"
+                                                ToolTip="Espera el peso estable y calcula el conjunto restando la lectura anterior." />
+                                        <Button Content="Repetir el último" Command="{Binding UndoAxleCommand}"
+                                                Style="{StaticResource SmallButton}" Margin="0,0,6,4"
+                                                ToolTip="Quita la última lectura para volver a tomarla." />
+                                        <Button Content="Quitar pesos por eje" Command="{Binding ClearAxlesCommand}"
+                                                Style="{StaticResource SmallWarningButton}" Margin="0,0,0,4"
+                                                ToolTip="Borra las lecturas por eje. La pesada se puede registrar solo con el peso total." />
+                                    </WrapPanel>
+                                </StackPanel>
                                 <TextBlock Text="{Binding LegalMaxText}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
                                            Foreground="{StaticResource TextSecondaryBrush}" />
                                 <TextBlock Text="{Binding MopCheckText}" FontWeight="Bold" FontSize="14" Margin="0,4,0,0">
@@ -618,11 +654,9 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <Border Style="{StaticResource CardPanel}" Padding="14,12" Margin="0,0,0,8">
+                    <Border Style="{StaticResource CardPanel}" Padding="14,12" Margin="0,0,0,10">
                         <StackPanel>
-                            <TextBlock Text="PESOS CAPTURADOS" Style="{StaticResource CardCaption}" />
-
-                            <Grid Margin="0,0,0,12">
+                            <Grid Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
@@ -630,9 +664,9 @@
 
                                 <StackPanel Margin="0,0,6,0">
                                     <TextBlock Text="{Binding FirstWeightLabel}" Style="{StaticResource FieldLabel}" />
-                                    <Border Background="{StaticResource SurfaceDarkBrush}" CornerRadius="6" Padding="12,8">
+                                    <Border Background="{StaticResource SurfaceDarkBrush}" CornerRadius="6" Padding="12,5">
                                         <TextBlock Text="{Binding EntryWeightText}"
-                                                   FontSize="26" FontWeight="Bold" FontFamily="Consolas"
+                                                   FontSize="24" FontWeight="Bold" FontFamily="Consolas"
                                                    HorizontalAlignment="Right" />
                                     </Border>
                                 </StackPanel>
@@ -640,23 +674,24 @@
                                 <StackPanel Grid.Column="1" Margin="6,0,0,0"
                                             Visibility="{Binding IsSinglePassSelected, Converter={StaticResource InverseBoolToVis}}">
                                     <TextBlock Text="{Binding SecondWeightLabel}" Style="{StaticResource FieldLabel}" />
-                                    <Border Background="{StaticResource SurfaceDarkBrush}" CornerRadius="6" Padding="12,8">
+                                    <Border Background="{StaticResource SurfaceDarkBrush}" CornerRadius="6" Padding="12,5">
                                         <TextBlock Text="{Binding ExitWeightText}"
-                                                   FontSize="26" FontWeight="Bold" FontFamily="Consolas"
+                                                   FontSize="24" FontWeight="Bold" FontFamily="Consolas"
                                                    HorizontalAlignment="Right" />
                                     </Border>
                                 </StackPanel>
                             </Grid>
 
-                            <!-- Acciones principales: entrada y salida, grandes; las secundarias, más discretas -->
-                            <Grid Margin="0,0,0,8">
+                            <!-- En una fila: registrar, grande; nuevo y anular, más discretos -->
+                            <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
 
                                 <!-- Un solo botón: la app sabe si es la 1ª o la 2ª pesada (por el pesaje abierto de la patente) -->
-                                <Button Grid.ColumnSpan="2" Content="{Binding RegisterButtonText}"
+                                <Button Content="{Binding RegisterButtonText}"
                                         Command="{Binding RegisterWeighingCommand}">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource BigAction}">
@@ -671,26 +706,19 @@
                                         </Style>
                                     </Button.Style>
                                 </Button>
-                            </Grid>
 
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <Button Content="Nuevo pesaje"
+                                <Button Grid.Column="1" Content="Nuevo pesaje"
                                         Command="{Binding NewWeighingCommand}"
                                         ToolTip="Limpia el formulario para empezar otro pesaje"
                                         Style="{StaticResource NeutralAction}"
-                                        Margin="0,0,6,0" />
+                                        Padding="16,8" Margin="10,0,0,0" />
 
-                                <Button Grid.Column="1" Content="Anular pesaje"
+                                <Button Grid.Column="2" Content="Anular pesaje"
                                         Command="{Binding CancelWeighingCommand}"
-                                        Margin="6,0,0,0">
+                                        Margin="10,0,0,0">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource DangerButton}">
-                                            <Setter Property="Padding" Value="10,8" />
+                                            <Setter Property="Padding" Value="16,8" />
                                             <Setter Property="ToolTip" Value="Anula el pesaje abierto (con la 1ª pesada hecha). Pide el motivo." />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsWeighingIn}" Value="False">
@@ -735,7 +763,7 @@
                     </Border>
 
                     <!-- Camiones en planta: con la 1ª pesada hecha, de cualquier día. Al tocar uno se abre su 2ª pesada. -->
-                    <Border Grid.Row="1" Style="{StaticResource CardPanel}" Padding="14,12" Margin="0,0,0,8">
+                    <Border Grid.Row="1" Style="{StaticResource CardPanel}" Padding="14,12" Margin="0,0,0,10">
                         <StackPanel>
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
@@ -802,7 +830,7 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Pesajes del día -->
+                    <!-- Terminados hoy (los abiertos están arriba, en Camiones en planta) -->
                     <Border Grid.Row="2" Style="{StaticResource DisplayPanel}" Padding="12">
                         <Grid>
                             <Grid.RowDefinitions>
@@ -816,7 +844,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Pesajes del Día" Style="{StaticResource SectionTitle}" Margin="0" />
+                                    <TextBlock Text="Pesajes terminados hoy" Style="{StaticResource SectionTitle}" Margin="0" />
                                     <Border Grid.Column="1" CornerRadius="10" Padding="10,2" VerticalAlignment="Center"
                                             Background="{StaticResource SidebarItemSelectedBrush}">
                                         <TextBlock Text="{Binding ActiveWeighings.Count}" FontWeight="Bold" FontSize="12" />
@@ -870,7 +898,7 @@
                                         </ListBox.ItemTemplate>
                                     </ListBox>
 
-                                    <TextBlock Text="Aún no hay pesajes hoy"
+                                    <TextBlock Text="Aún no hay pesajes terminados hoy"
                                                Foreground="{StaticResource TextMutedBrush}" FontSize="15"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                                Margin="0,24" IsHitTestVisible="False"
@@ -884,7 +912,7 @@
         </ScrollViewer>
 
         <!-- DERECHA: cámara, barrera y semáforo -->
-        <views:WeighingSidebarView Grid.Column="2" Width="340" />
+        <views:WeighingSidebarView Grid.Column="2" Width="270" />
 
         <GridSplitter Grid.Column="1" Width="0" />
     </Grid>

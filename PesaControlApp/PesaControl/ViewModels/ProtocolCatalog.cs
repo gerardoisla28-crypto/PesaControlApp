@@ -13,6 +13,7 @@ public static class ProtocolCatalog
         ("Sensoc", ProtocolType.Sensoc),
         ("Sensocar A12", ProtocolType.SensocarA12),
         ("Simulador", ProtocolType.Simulator),
+        ("Simulador por ejes", ProtocolType.SimulatorAxles),
         ("Kronos Modbus", ProtocolType.KronosModbus),
         ("Modbus RTU (configurable)", ProtocolType.ModbusRtuCfg),
         ("Modbus ASCII (configurable)", ProtocolType.ModbusAsciiCfg),
@@ -28,6 +29,10 @@ public static class ProtocolCatalog
 
     public static ProtocolType TypeOf(string name)
         => Items.FirstOrDefault(i => i.Name == name) is { Name: not null } hit ? hit.Type : ProtocolType.Serial;
+
+    /// <summary>Básculas virtuales: no usan puerto ni miden nada real.</summary>
+    public static bool IsSimulator(ProtocolType t)
+        => t is ProtocolType.Simulator or ProtocolType.SimulatorAxles;
 
     public static bool IsTcp(ProtocolType t)
         => t is ProtocolType.ModbusTcp or ProtocolType.ModbusTcpCfg or ProtocolType.AsciiTcpCfg;
