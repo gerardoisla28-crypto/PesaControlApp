@@ -137,7 +137,7 @@
                         <TextBlock Text="{Binding MopDetail}" Style="{StaticResource DetailValue}" TextWrapping="Wrap" />
                     </Border>
 
-                    <TextBlock Text="Notas" Style="{StaticResource DetailLabel}" />
+                    <TextBlock Text="Observaciones" Style="{StaticResource DetailLabel}" />
                     <Border Style="{StaticResource DetailField}" MinHeight="30">
                         <TextBlock Text="{Binding Notes}" Style="{StaticResource DetailValue}" TextWrapping="Wrap" />
                     </Border>
