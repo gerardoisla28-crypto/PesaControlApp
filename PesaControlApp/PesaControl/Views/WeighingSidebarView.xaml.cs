@@ -22,8 +22,15 @@ public partial class WeighingSidebarView : UserControl
 
     private UIElement[] Cards => [CameraCard, BarrierCard, TrafficLightCard, AutomationCard];
 
-    private void UpdateOwnVisibility() =>
-        Visibility = Cards.Any(c => c.Visibility == Visibility.Visible) ? Visibility.Visible : Visibility.Collapsed;
+    private void UpdateOwnVisibility()
+    {
+        // Barrera y semáforo comparten tarjeta: se oculta solo si no está ninguno de los dos.
+        AccessCard.Visibility = AnyVisible(BarrierCard, TrafficLightCard);
+        Visibility = AnyVisible(Cards);
+    }
+
+    private static Visibility AnyVisible(params UIElement[] cards) =>
+        cards.Any(c => c.Visibility == Visibility.Visible) ? Visibility.Visible : Visibility.Collapsed;
 
     private void CameraPreview_MouseDown(object sender, MouseButtonEventArgs e)
     {

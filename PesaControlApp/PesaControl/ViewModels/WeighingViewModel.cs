@@ -37,7 +37,7 @@ public partial class WeighingViewModel : ObservableObject
         _ = LoadCatalogsAsync();
         _ = LoadActiveWeighingsAsync();
         _ = LoadDriversAsync();
-        _ = InitializeScalesAsync();
+        SyncScaleDisplays();
         _ = LoadStableWeightTimeoutAsync();
         _ = LoadMopAsync();
     }
@@ -48,24 +48,17 @@ public partial class WeighingViewModel : ObservableObject
     public ObservableCollection<string> AvailableScaleNames { get; } = [];
     public bool IsMultiScale => ScaleDisplays.Count > 1;
 
-    private async Task InitializeScalesAsync()
+    // Conectar se muestra si falta conectar alguna báscula; Desconectar, si hay alguna conectada.
+    public bool HasDisconnectedScale => ScaleDisplays.Any(d => !d.IsConnected);
+    public bool HasConnectedScale => ScaleDisplays.Any(d => d.IsConnected);
+
+    private void NotifyScaleConnections()
     {
-        SyncScaleDisplays();
-
-        var entryScale = ScaleDisplays.FirstOrDefault(d => d.Name == EntryScaleName);
-        if (entryScale != null)
-            EntryWeightText = WeightFormat.FormatKg(entryScale.Weight, DecimalsOf(entryScale.Id));
-
-        var exitScale = ScaleDisplays.FirstOrDefault(d => d.Name == ExitScaleName);
-        if (exitScale != null)
-            ExitWeightText = WeightFormat.FormatKg(exitScale.Weight, DecimalsOf(exitScale.Id));
-
-        OnPropertyChanged(nameof(IsMultiScale));
+        OnPropertyChanged(nameof(HasDisconnectedScale));
+        OnPropertyChanged(nameof(HasConnectedScale));
     }
 
     /// <summary>Se llama al agregar, editar o eliminar una báscula: ajusta los recuadros de la pantalla principal.</summary>
-    private int DecimalsOf(int scaleId) => _scaleManager.GetById(scaleId)?.WeightDecimals ?? 0;
-
     public void RefreshScaleNames() => SyncScaleDisplays();
 
     // Id 0 = recuadro de reserva: la pantalla principal nunca queda sin recuadro de peso.
@@ -128,15 +121,17 @@ public partial class WeighingViewModel : ObservableObject
                 ExitScaleName = AvailableScaleNames.Count > 1 ? AvailableScaleNames[1] : AvailableScaleNames.FirstOrDefault() ?? "";
 
             OnPropertyChanged(nameof(IsMultiScale));
+            NotifyScaleConnections();
         });
     }
 
     // ── Captured weights (solo lectura, se llenan al pesar) ──
 
-    [ObservableProperty] private string _entryWeightText = "0 kg";
-    [ObservableProperty] private string _exitWeightText = "0 kg";
+    // Solo muestran pesos ya registrados: el peso en vivo está en el visor y no se repite aquí.
+    private const string NotCaptured = "—";
 
-    private bool _exitCaptured;
+    [ObservableProperty] private string _entryWeightText = NotCaptured;
+    [ObservableProperty] private string _exitWeightText = NotCaptured;
 
     // ── Scale selectors ────────────────────────────────────
 
@@ -293,18 +288,12 @@ public partial class WeighingViewModel : ObservableObject
             IsConnected = _scaleManager.Scales.Any(s => s.IsConnected);
             ConnectionStatus = IsConnected ? "Conectado" : "Desconectado";
 
-            if (!IsWeighingIn && scale.Name == EntryScaleName)
-                EntryWeightText = WeightFormat.FormatKg(scale.CurrentWeight, scale.WeightDecimals);
-
             if (scale.Name == CurrentPassScaleName)
             {
                 ObserveAxleWeighing(scale);
                 UpdateMopCheck();
             }
             if (IsMixedLoadActive && IsWeighingIn && scale.Name == ExitScaleName) UpdateProductLinesPreview();
-
-            if (!_exitCaptured && scale.Name == ExitScaleName)
-                ExitWeightText = WeightFormat.FormatKg(scale.CurrentWeight, scale.WeightDecimals);
         });
     }
 
@@ -329,6 +318,7 @@ public partial class WeighingViewModel : ObservableObject
                 display.IsConnected = connected;
                 display.StatusText = connected ? "Conectado" : "Desconectado";
             }
+            NotifyScaleConnections();
 
             IsConnected = _scaleManager.Scales.Any(s => s.IsConnected);
             ConnectionStatus = IsConnected ? "Conectado" : "Desconectado";
@@ -422,8 +412,7 @@ public partial class WeighingViewModel : ObservableObject
         LoadProductLines(value);
         IsWeighingIn = value.Status == WeighingStatus.WeighingIn;
         EntryWeightText = WeightFormat.FormatKg(value.GrossWeight, value.WeightDecimals);
-        if (value.TareWeight > 0)
-            ExitWeightText = WeightFormat.FormatKg(value.TareWeight, value.WeightDecimals);
+        ExitWeightText = value.TareWeight > 0 ? WeightFormat.FormatKg(value.TareWeight, value.WeightDecimals) : NotCaptured;
         if (value.LegalMaxKg is not null)
             SelectedRodado = Rodados.FirstOrDefault(r => r.Code == value.MopCode && !string.IsNullOrEmpty(r.Code))
                              ?? Rodados.FirstOrDefault(r => string.Join(" ", MopCalculator.ParseGroups(r.Groups)) == value.AxleGroups);
@@ -544,11 +533,6 @@ public partial class WeighingViewModel : ObservableObject
         var grossWeight = stableWeight.Value;
         if (!TryFinishAxleWeighing(grossWeight, out var axleWeights))
             return;
-
-        _exitCaptured = false;
-        var currentExitScale = _scaleManager.GetByName(ExitScaleName);
-        if (currentExitScale != null)
-            ExitWeightText = WeightFormat.FormatKg(currentExitScale.CurrentWeight, currentExitScale.WeightDecimals);
 
         if (grossWeight == 0)
         {
@@ -679,9 +663,6 @@ public partial class WeighingViewModel : ObservableObject
 
             await _dataService.UpdateAsync(record);
 
-            ExitWeightText = WeightFormat.FormatKg(tareWeight, scale.WeightDecimals);
-            _exitCaptured = true;
-
             NewWeighing();
             StatusMessage = $"{record.WeighingTypeText} completado: {record.TicketNumber} · neto {WeightFormat.FormatKg(record.NetWeight, record.WeightDecimals)}"
                             + MopSuffix(record);
@@ -724,16 +705,12 @@ public partial class WeighingViewModel : ObservableObject
         _currentRecord = null;
         IsWeighingIn = false;
         SelectedRecord = null;
-        _exitCaptured = false;
         SelectedRodado = null;
         ClearAxleWeighing();
         ClearProductLines();
 
-        var entryScale = _scaleManager.GetByName(EntryScaleName);
-        var exitScale = _scaleManager.GetByName(ExitScaleName);
-
-        EntryWeightText = entryScale != null ? WeightFormat.FormatKg(entryScale.CurrentWeight, entryScale.WeightDecimals) : "0 kg";
-        ExitWeightText = exitScale != null ? WeightFormat.FormatKg(exitScale.CurrentWeight, exitScale.WeightDecimals) : "0 kg";
+        EntryWeightText = NotCaptured;
+        ExitWeightText = NotCaptured;
 
         StatusMessage = "Listo";
     }
@@ -826,7 +803,9 @@ public partial class WeighingViewModel : ObservableObject
         RunOnUi(() =>
         {
             ActiveWeighings.Clear();
-            foreach (var w in records) ActiveWeighings.Add(w);
+            // Los abiertos ya están en «Camiones en planta»: aquí solo los terminados y los anulados.
+            foreach (var w in records.Where(r => r.Status is not (WeighingStatus.WeighingIn or WeighingStatus.WeighingOut)))
+                ActiveWeighings.Add(w);
         });
         await RefreshInPlantAsync();
     }

@@ -61,9 +61,9 @@ public partial class WeighingViewModel
     private bool LoadedOnSecond => WeighingTypes.LoadedOnSecondPass(SelectedWeighingType);
 
     public string FirstWeightLabel => IsSinglePassSelected ? "Peso"
-        : LoadedOnSecond ? "1ª pesada · tara (entra vacío)" : "1ª pesada · bruto (entra cargado)";
+        : LoadedOnSecond ? "1ª pesada · tara" : "1ª pesada · bruto";
 
-    public string SecondWeightLabel => LoadedOnSecond ? "2ª pesada · bruto (sale cargado)" : "2ª pesada · tara (sale vacío)";
+    public string SecondWeightLabel => LoadedOnSecond ? "2ª pesada · bruto" : "2ª pesada · tara";
 
     public string RegisterButtonText => IsSinglePassSelected ? "▶  Registrar pesada"
         : IsWeighingIn ? "■  Registrar 2ª pesada" : "▶  Registrar 1ª pesada";
@@ -182,7 +182,6 @@ public partial class WeighingViewModel
         }
 
         NewWeighing();
-        EntryWeightText = WeightFormat.FormatKg(weight, scale.WeightDecimals);
         StatusMessage = $"{record.WeighingTypeText} registrado: {record.TicketNumber} · {WeightFormat.FormatKg(weight, scale.WeightDecimals)}"
                         + MopSuffix(record);
         if (record.IsOverweight) ShowWarning(StatusMessage);
