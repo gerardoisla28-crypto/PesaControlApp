@@ -379,7 +379,7 @@
                                                                                 </Setter.Value>
                                                                             </Setter>
                                                                             <Style.Triggers>
-                                                                                <DataTrigger Binding="{Binding BarrierVM.IsOpen}" Value="False">
+                                                                                <DataTrigger Binding="{Binding TrafficLightVM.CurrentColor}" Value="Red">
                                                                                     <Setter Property="Fill">
                                                                                         <Setter.Value>
                                                                                             <RadialGradientBrush GradientOrigin="0.4,0.35">
@@ -419,7 +419,7 @@
                                                                                 </Setter.Value>
                                                                             </Setter>
                                                                             <Style.Triggers>
-                                                                                <DataTrigger Binding="{Binding BarrierVM.IsOpen}" Value="True">
+                                                                                <DataTrigger Binding="{Binding TrafficLightVM.CurrentColor}" Value="Green">
                                                                                     <Setter Property="Fill">
                                                                                         <Setter.Value>
                                                                                             <RadialGradientBrush GradientOrigin="0.4,0.35">
