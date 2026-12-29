@@ -28,6 +28,10 @@ public partial class WeighingViewModel
     [NotifyPropertyChangedFor(nameof(RegisterButtonText), nameof(WeighingTypeHint))]
     private bool _serviceWithTare;
 
+    // Cambia cuál es la pesada con carga: lo tomado por ejes podría ser de la otra.
+    partial void OnSelectedWeighingTypeChanged(WeighingType value) => ClearAxleWeighing();
+    partial void OnServiceWithTareChanged(bool value) => ClearAxleWeighing();
+
     public bool IsReceptionType { get => SelectedWeighingType == WeighingType.Reception; set { if (value) SetTypeFromUi(WeighingType.Reception); } }
     public bool IsDispatchType { get => SelectedWeighingType == WeighingType.Dispatch; set { if (value) SetTypeFromUi(WeighingType.Dispatch); } }
     public bool IsServiceType { get => SelectedWeighingType == WeighingType.Service; set { if (value) SetTypeFromUi(WeighingType.Service); } }
@@ -78,7 +82,7 @@ public partial class WeighingViewModel
     {
         OnPropertyChanged(nameof(RegisterButtonText));
         OnPropertyChanged(nameof(CanChooseType));
-        UpdateMopCheck();
+        RefreshAxles();
     }
 
     /// <summary>Báscula de la pasada que toca: la de entrada para la 1ª (o pesada única), la de salida para la 2ª.</summary>
@@ -136,6 +140,8 @@ public partial class WeighingViewModel
         if (stableWeight is null)
             return;
         var weight = stableWeight.Value;
+        if (!TryFinishAxleWeighing(weight, out var axleWeights))
+            return;
 
         var now = DateTime.Now;
         var record = new WeighingRecord
@@ -162,7 +168,7 @@ public partial class WeighingViewModel
         };
         if (!ApplyProductLines(record, weight))
             return;
-        ApplyMopCheck(record);
+        ApplyMopCheck(record, axleWeights);
 
         try
         {

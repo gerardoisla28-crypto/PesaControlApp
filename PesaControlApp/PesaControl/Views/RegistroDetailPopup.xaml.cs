@@ -59,7 +59,9 @@ public partial class RegistroDetailPopup : Window
         Notes = string.IsNullOrWhiteSpace(record.Notes) ? "Sin observaciones" : record.Notes;
         MopDetail = record.LegalMaxKg is { } legal
             ? $"{$"{record.MopCode} {record.AxleGroups}".Trim()} · máximo legal {MopCalculator.FormatKg(legal)} · "
-              + (record.IsOverweight ? $"FUERA DE NORMA, excede {MopCalculator.FormatKg(record.OverweightKg!.Value)}" : "dentro de norma")
+              + (record.IsOverweight ? $"FUERA DE NORMA, excede {MopCalculator.ExcessText(record)}" : "dentro de norma")
+              + (record.AxleGroupChecks.Count == 0 ? ""
+                  : Environment.NewLine + "Medido: " + string.Join(" · ", record.AxleGroupChecks.Select(g => $"{g.Code} {MopCalculator.FormatKg(g.Kg)}")))
             : "No se controló";
         DispatchGuide = string.IsNullOrWhiteSpace(record.DispatchGuide) ? "—" : record.DispatchGuide;
         HasSapData = record.MovementType != MovementType.None || !string.IsNullOrWhiteSpace(record.ErpDocumentRef);

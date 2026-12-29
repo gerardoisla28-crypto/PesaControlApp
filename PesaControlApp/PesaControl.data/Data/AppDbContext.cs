@@ -61,6 +61,7 @@ public abstract class AppDbContext : DbContext
             entity.Property(e => e.LegalMaxKg).HasColumnType("decimal(18,3)");
             entity.Property(e => e.OverweightKg).HasColumnType("decimal(18,3)");
             entity.Property(e => e.AxleGroupLimits).HasMaxLength(120);
+            entity.Property(e => e.AxleGroupWeights).HasMaxLength(120);
             entity.Property(e => e.DispatchGuide).HasMaxLength(30);
             entity.Property(e => e.MovementType).HasConversion<string>().HasMaxLength(10).HasDefaultValue(MovementType.None);
             entity.Property(e => e.WeighingType).HasConversion<string>().HasMaxLength(12).HasDefaultValue(WeighingType.Reception);

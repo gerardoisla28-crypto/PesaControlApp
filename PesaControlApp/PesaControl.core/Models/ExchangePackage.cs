@@ -87,6 +87,7 @@ public class ExchangeWeighing
     public decimal? LegalMaxKg { get; set; }
     public decimal? OverweightKg { get; set; }
     public string? AxleGroupLimits { get; set; }
+    public string? AxleGroupWeights { get; set; }
     public string? DispatchGuide { get; set; }
     // Integración con ERP; ausente (None / null) en paquetes de versiones anteriores.
     public MovementType MovementType { get; set; }

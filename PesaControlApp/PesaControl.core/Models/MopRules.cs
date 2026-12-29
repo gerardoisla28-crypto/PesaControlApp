@@ -85,6 +85,15 @@ public sealed record MopLimit(IReadOnlyList<AxleGroupLimit> Groups, decimal SumO
     public decimal ExcessKg(decimal grossKg) => Math.Max(0m, grossKg - LegalMaxKg);
 }
 
+/// <summary>Peso medido de un conjunto de ejes (sigla y kilos).</summary>
+public sealed record AxleGroupWeight(string Code, decimal Kg);
+
+/// <summary>Peso medido de un conjunto frente a su máximo; <see cref="AllowedKg"/> es null si la sigla no tenía límite.</summary>
+public sealed record AxleGroupCheck(string Code, decimal Kg, decimal? AllowedKg)
+{
+    public decimal ExcessKg => AllowedKg is { } max ? Math.Max(0m, Kg - max) : 0m;
+}
+
 public static class MopCalculator
 {
     private static readonly char[] Separators = [' ', '-', '+', ',', ';', '/'];
@@ -137,6 +146,40 @@ public static class MopCalculator
             .Select(p => (p[0], decimal.Parse(p[1], CultureInfo.InvariantCulture)))
             .ToList();
 
+    /// <summary>"RS:6500 2RD:16900": el peso medido de cada conjunto (se guarda en el pesaje).</summary>
+    public static string FormatGroupWeights(IEnumerable<AxleGroupWeight> weights)
+        => string.Join(" ", weights.Select(w => $"{w.Code}:{w.Kg.ToString("0.###", CultureInfo.InvariantCulture)}"));
+
+    /// <summary>
+    /// Empareja, en orden, el peso medido de cada conjunto con el máximo que tenía al pesar. Los límites guardados
+    /// omiten las siglas desconocidas, por eso se comparan las siglas y no solo la posición.
+    /// </summary>
+    public static IReadOnlyList<AxleGroupCheck> CheckGroups(string? weights, string? limits)
+    {
+        var max = ParseGroupLimits(limits);
+        var next = 0;
+        var result = new List<AxleGroupCheck>();
+        foreach (var (code, kg) in ParseGroupLimits(weights))
+        {
+            decimal? allowed = null;
+            if (next < max.Count && max[next].Code == code) allowed = max[next++].Kg;
+            result.Add(new AxleGroupCheck(code, kg, allowed));
+        }
+        return result;
+    }
+
+    /// <summary>Qué excede el pesaje: "1.230 kg en el total, 2.000 kg en el conjunto 2 (2RD)". Vacío si no excede nada.</summary>
+    public static string ExcessText(WeighingRecord r)
+    {
+        var parts = new List<string>();
+        if (r.OverweightKg > 0) parts.Add($"{FormatKg(r.OverweightKg.Value)} en el total");
+        parts.AddRange(r.AxleGroupChecks
+            .Select((g, i) => (Group: g, Number: i + 1))
+            .Where(x => x.Group.ExcessKg > 0)
+            .Select(x => $"{FormatKg(x.Group.ExcessKg)} en el conjunto {x.Number} ({x.Group.Code})"));
+        return string.Join(", ", parts);
+    }
+
     /// <summary>Líneas del ticket con el control por eje; vacío si el pesaje no se controló.</summary>
     public static IReadOnlyList<string> TicketLines(WeighingRecord r)
     {
@@ -150,8 +193,22 @@ public static class MopCalculator
             lines.AddRange(groups.Select(g => $"  {g.Code,-4} {FormatKg(g.Kg)}"));
         }
         lines.Add($"Máx. peso total: {FormatKg(legal)}");
-        lines.Add("Peso por eje y por conjunto: no medido (báscula de plataforma completa)");
-        lines.Add(r.IsOverweight ? $"FUERA DE NORMA: excede {FormatKg(r.OverweightKg!.Value)}" : "Dentro de norma");
+        var measured = r.AxleGroupChecks;
+        if (measured.Count > 0)
+        {
+            lines.Add("Peso medido por conjunto:");
+            foreach (var g in measured)
+            {
+                lines.Add($"  {g.Code,-4} {FormatKg(g.Kg)}");
+                if (g.ExcessKg > 0) lines.Add($"       EXCEDE {FormatKg(g.ExcessKg)}");
+            }
+            lines.Add("Método: camión detenido, por diferencia entre conjuntos");
+        }
+        else
+        {
+            lines.Add("Peso por eje y por conjunto: no medido (báscula de plataforma completa)");
+        }
+        lines.Add(r.IsOverweight ? $"FUERA DE NORMA: excede {ExcessText(r)}" : "Dentro de norma");
         lines.Add(CertificateNote);
         return lines;
     }
